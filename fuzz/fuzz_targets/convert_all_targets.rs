@@ -2,7 +2,7 @@
 //!
 //! Checks determinism, the `schemaVersion: 1` payload contract (MIME keys, presence of
 //! each representation, UTF-16 `sourceCodeUnits`, code-point `outputLength` except the
-//! weighted X metric), safe HTML, balanced RTF groups, no leaked spoiler sentinels, and
+//! weighted Twitter metric), safe HTML, balanced RTF groups, no leaked spoiler sentinels, and
 //! fail-closed spoilers on Signal, Telegram, Discord and Reddit.
 #![no_main]
 

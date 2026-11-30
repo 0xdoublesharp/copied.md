@@ -102,7 +102,7 @@ it('reports clipboard errors and fallback, then clears the stale status on edit'
 
 it('keeps warnings visible and offers a Unicode toggle for supported targets', async () => {
   await open();
-  button('X').click();
+  button('Twitter').click();
   await paste('**abc** ' + '漢'.repeat(150));
   expect(document.querySelector('li')?.textContent).toContain('280 weighted characters');
   expect(document.body.textContent).toContain('/ 280');

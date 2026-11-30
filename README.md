@@ -31,15 +31,15 @@ To go the other way, copy formatted content and choose **Copy Rich Text as Markd
 
 ## Copy formats
 
-| Format                            | When to use it                                                                                                                                            |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Rich Text**                     | Paste formatted headings, lists, links, tables, and task checkboxes into a rich-text editor or composer.                                                  |
-| **Plain Text**, **HTML Source**   | Copy readable text or the HTML markup itself.                                                                                                             |
-| **Slack**, **Slack API (mrkdwn)** | Use Slack for pasting into the composer and Slack API for an API payload. Both formats align tables in monospace.                                         |
-| **Telegram**, **Signal**          | Use Telegram for its Markdown and HTML clipboard formats, or Signal for Signal Desktop’s rich clipboard format, including spoilers.                       |
-| **Discord**, **Reddit**           | Use each composer’s Markdown conventions for headings, code, or spoilers.                                                                                 |
-| **Teams**, **Word**, **WhatsApp** | Enable these in format settings. Teams and Word preserve table alignment and use neutral styling for code and quotes. WhatsApp uses its messaging syntax. |
-| **X**, **Facebook**, **SMS**      | Copy for social posts or text messages. X includes a weighted character count for the standard 280-character limit.                                       |
+| Format                             | When to use it                                                                                                                                            |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Rich Text**                      | Paste formatted headings, lists, links, tables, and task checkboxes into a rich-text editor or composer.                                                  |
+| **Plain Text**, **HTML Source**    | Copy readable text or the HTML markup itself.                                                                                                             |
+| **Slack**, **Slack API (mrkdwn)**  | Use Slack for pasting into the composer and Slack API for an API payload. Both formats align tables in monospace.                                         |
+| **Telegram**, **Signal**           | Use Telegram for its Markdown and HTML clipboard formats, or Signal for Signal Desktop’s rich clipboard format, including spoilers.                       |
+| **Discord**, **Reddit**            | Use each composer’s Markdown conventions for headings, code, or spoilers.                                                                                 |
+| **Teams**, **Word**, **WhatsApp**  | Enable these in format settings. Teams and Word preserve table alignment and use neutral styling for code and quotes. WhatsApp uses its messaging syntax. |
+| **Twitter**, **Facebook**, **SMS** | Copy for social posts or text messages. Twitter includes a weighted character count for the standard 280-character limit.                                 |
 
 See the [paste checklist](docs/paste-fidelity.md) for details to check in each destination.
 

@@ -14,6 +14,14 @@
 # Unknown keys are rejected.
 
 [[divergence]]
+id = "twitter-limit-label"
+title = "Use Twitter in the post limit warning"
+rationale = "The warning uses the same destination name as the format picker."
+targets = ["twitter"]
+fields = ["diagnostics"]
+cases = ["clipboard-fidelity", "x-weighted-length"]
+
+[[divergence]]
 id = "nested-emphasis-markers"
 title = "Do not repeat bold, italic, or strike markers inside the same style"
 rationale = """

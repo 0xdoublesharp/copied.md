@@ -6,7 +6,7 @@ import { toBold, toItalic, toBoldItalic } from './unicode';
 
 export class TwitterConverter extends BaseConverter {
   readonly platform = Platform.Twitter;
-  readonly label = 'Twitter/X';
+  readonly label = 'Twitter';
 
   convert(markdown: string): ConversionResult {
     if (!markdown.trim()) {

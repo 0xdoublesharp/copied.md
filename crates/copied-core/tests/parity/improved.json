@@ -46,6 +46,13 @@
   "clipboard-fidelity|decorative-unicode|telegram|text/html": "<strong>Release readiness</strong><br><br><strong>Ready</strong> for review, with <em>one</em> follow-up and <s>no migration</s>.<br><br>1. Review the <a href=\"https://example.org/rollout\">rollout plan</a>.<br>&nbsp;&nbsp;&nbsp;• Watch the queue.<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;• Check pending jobs.<br><br>2. Run the smoke test.<br><br>Service | Status<br>Web | Ready<br>Worker | <a href=\"https://example.org/worker\">Logs</a><br><blockquote>Keep the previous build until checks finish.</blockquote><br>The inline command is <code>check --dry-run</code>.<br><pre>if ready:&#10;    publish(\"staging\")</pre><br>Reveal this only if needed: <tg-spoiler>surprise</tg-spoiler>.",
   "clipboard-fidelity|decorative-unicode|telegram|text/plain": "𝗥𝗲𝗹𝗲𝗮𝘀𝗲 𝗿𝗲𝗮𝗱𝗶𝗻𝗲𝘀𝘀\n\n𝗥𝗲𝗮𝗱𝘆 for review, with 𝘰𝘯𝘦 follow-up and no migration.\n\n1. Review the rollout plan (https://example.org/rollout).\n   • Watch the queue.\n     • Check pending jobs.\n\n2. Run the smoke test.\n\nService | Status\nWeb | Ready\nWorker | Logs (https://example.org/worker)\n\n> Keep the previous build until checks finish.\n\nThe inline command is check --dry-run.\n\nif ready:\n    publish(\"staging\")\n\nReveal this only if needed: [spoiler omitted].",
   "clipboard-fidelity|decorative-unicode|telegram|text/rtf": null,
+  "clipboard-fidelity|decorative-unicode|twitter|diagnostics": [
+    {
+      "code": "length-exceeded",
+      "message": "This exceeds the standard Twitter post limit of 280 weighted characters.",
+      "severity": "warning"
+    }
+  ],
   "clipboard-fidelity|decorative-unicode|whatsapp|metrics": {
     "outputLength": 509,
     "sourceCodeUnits": 626,
@@ -81,6 +88,13 @@
   "clipboard-fidelity|default|telegram|text/html": "<strong>Release readiness</strong><br><br><strong>Ready</strong> for review, with <em>one</em> follow-up and <s>no migration</s>.<br><br>1. Review the <a href=\"https://example.org/rollout\">rollout plan</a>.<br>&nbsp;&nbsp;&nbsp;• Watch the queue.<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;• Check pending jobs.<br><br>2. Run the smoke test.<br><br>Service | Status<br>Web | Ready<br>Worker | <a href=\"https://example.org/worker\">Logs</a><br><blockquote>Keep the previous build until checks finish.</blockquote><br>The inline command is <code>check --dry-run</code>.<br><pre>if ready:&#10;    publish(\"staging\")</pre><br>Reveal this only if needed: <tg-spoiler>surprise</tg-spoiler>.",
   "clipboard-fidelity|default|telegram|text/plain": "**Release readiness**\n\n**Ready** for review, with __one__ follow-up and ~~no migration~~.\n\n1. Review the rollout plan (https://example.org/rollout).\n   • Watch the queue.\n     • Check pending jobs.\n\n2. Run the smoke test.\n\nService | Status\nWeb | Ready\nWorker | Logs (https://example.org/worker)\n\n> Keep the previous build until checks finish.\n\nThe inline command is `check --dry-run`.\n\n```python\nif ready:\n    publish(\"staging\")\n```\n\nReveal this only if needed: ||surprise||.",
   "clipboard-fidelity|default|telegram|text/rtf": null,
+  "clipboard-fidelity|default|twitter|diagnostics": [
+    {
+      "code": "length-exceeded",
+      "message": "This exceeds the standard Twitter post limit of 280 weighted characters.",
+      "severity": "warning"
+    }
+  ],
   "clipboard-fidelity|default|whatsapp|metrics": {
     "outputLength": 509,
     "sourceCodeUnits": 626,
@@ -123,6 +137,13 @@
   "clipboard-fidelity|source-url-and-unicode|telegram|text/html": "<strong>Release readiness</strong><br><br><strong>Ready</strong> for review, with <em>one</em> follow-up and <s>no migration</s>.<br><br>1. Review the <a href=\"https://example.org/rollout\">rollout plan</a>.<br>&nbsp;&nbsp;&nbsp;• Watch the queue.<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;• Check pending jobs.<br><br>2. Run the smoke test.<br><br>Service | Status<br>Web | Ready<br>Worker | <a href=\"https://example.org/worker\">Logs</a><br><blockquote>Keep the previous build until checks finish.</blockquote><br>The inline command is <code>check --dry-run</code>.<br><pre>if ready:&#10;    publish(\"staging\")</pre><br>Reveal this only if needed: <tg-spoiler>surprise</tg-spoiler>.",
   "clipboard-fidelity|source-url-and-unicode|telegram|text/plain": "𝗥𝗲𝗹𝗲𝗮𝘀𝗲 𝗿𝗲𝗮𝗱𝗶𝗻𝗲𝘀𝘀\n\n𝗥𝗲𝗮𝗱𝘆 for review, with 𝘰𝘯𝘦 follow-up and no migration.\n\n1. Review the rollout plan (https://example.org/rollout).\n   • Watch the queue.\n     • Check pending jobs.\n\n2. Run the smoke test.\n\nService | Status\nWeb | Ready\nWorker | Logs (https://example.org/worker)\n\n> Keep the previous build until checks finish.\n\nThe inline command is check --dry-run.\n\nif ready:\n    publish(\"staging\")\n\nReveal this only if needed: [spoiler omitted].",
   "clipboard-fidelity|source-url-and-unicode|telegram|text/rtf": null,
+  "clipboard-fidelity|source-url-and-unicode|twitter|diagnostics": [
+    {
+      "code": "length-exceeded",
+      "message": "This exceeds the standard Twitter post limit of 280 weighted characters.",
+      "severity": "warning"
+    }
+  ],
   "clipboard-fidelity|source-url-and-unicode|whatsapp|metrics": {
     "outputLength": 509,
     "sourceCodeUnits": 626,
@@ -158,6 +179,13 @@
   "clipboard-fidelity|with-source-url|telegram|text/html": "<strong>Release readiness</strong><br><br><strong>Ready</strong> for review, with <em>one</em> follow-up and <s>no migration</s>.<br><br>1. Review the <a href=\"https://example.org/rollout\">rollout plan</a>.<br>&nbsp;&nbsp;&nbsp;• Watch the queue.<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;• Check pending jobs.<br><br>2. Run the smoke test.<br><br>Service | Status<br>Web | Ready<br>Worker | <a href=\"https://example.org/worker\">Logs</a><br><blockquote>Keep the previous build until checks finish.</blockquote><br>The inline command is <code>check --dry-run</code>.<br><pre>if ready:&#10;    publish(\"staging\")</pre><br>Reveal this only if needed: <tg-spoiler>surprise</tg-spoiler>.",
   "clipboard-fidelity|with-source-url|telegram|text/plain": "**Release readiness**\n\n**Ready** for review, with __one__ follow-up and ~~no migration~~.\n\n1. Review the rollout plan (https://example.org/rollout).\n   • Watch the queue.\n     • Check pending jobs.\n\n2. Run the smoke test.\n\nService | Status\nWeb | Ready\nWorker | Logs (https://example.org/worker)\n\n> Keep the previous build until checks finish.\n\nThe inline command is `check --dry-run`.\n\n```python\nif ready:\n    publish(\"staging\")\n```\n\nReveal this only if needed: ||surprise||.",
   "clipboard-fidelity|with-source-url|telegram|text/rtf": null,
+  "clipboard-fidelity|with-source-url|twitter|diagnostics": [
+    {
+      "code": "length-exceeded",
+      "message": "This exceeds the standard Twitter post limit of 280 weighted characters.",
+      "severity": "warning"
+    }
+  ],
   "clipboard-fidelity|with-source-url|whatsapp|metrics": {
     "outputLength": 509,
     "sourceCodeUnits": 626,
@@ -838,6 +866,13 @@
   "whitespace-only|with-source-url|telegram|text/rtf": null,
   "whitespace-only|with-source-url|word|text/html": "<pre style=\"font-family: Consolas, monospace; white-space: pre; background-color: rgba(127, 127, 127, 0.14);\"><code style=\"font-family: Consolas, monospace; background-color: rgba(127, 127, 127, 0.14);\">﻿  \n</code></pre>",
   "x-weighted-length|decorative-unicode|telegram|text/rtf": null,
+  "x-weighted-length|decorative-unicode|twitter|diagnostics": [
+    {
+      "code": "length-exceeded",
+      "message": "This exceeds the standard Twitter post limit of 280 weighted characters.",
+      "severity": "warning"
+    }
+  ],
   "x-weighted-length|default|telegram|metrics": {
     "outputLength": 191,
     "sourceCodeUnits": 192,
@@ -845,12 +880,33 @@
   },
   "x-weighted-length|default|telegram|text/plain": "漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢 https://example.com/very/long/path/here 🎉 **bold**",
   "x-weighted-length|default|telegram|text/rtf": null,
+  "x-weighted-length|default|twitter|diagnostics": [
+    {
+      "code": "length-exceeded",
+      "message": "This exceeds the standard Twitter post limit of 280 weighted characters.",
+      "severity": "warning"
+    }
+  ],
   "x-weighted-length|source-url-and-unicode|telegram|text/rtf": null,
+  "x-weighted-length|source-url-and-unicode|twitter|diagnostics": [
+    {
+      "code": "length-exceeded",
+      "message": "This exceeds the standard Twitter post limit of 280 weighted characters.",
+      "severity": "warning"
+    }
+  ],
   "x-weighted-length|with-source-url|telegram|metrics": {
     "outputLength": 191,
     "sourceCodeUnits": 192,
     "unit": "code-points"
   },
   "x-weighted-length|with-source-url|telegram|text/plain": "漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢 https://example.com/very/long/path/here 🎉 **bold**",
-  "x-weighted-length|with-source-url|telegram|text/rtf": null
+  "x-weighted-length|with-source-url|telegram|text/rtf": null,
+  "x-weighted-length|with-source-url|twitter|diagnostics": [
+    {
+      "code": "length-exceeded",
+      "message": "This exceeds the standard Twitter post limit of 280 weighted characters.",
+      "severity": "warning"
+    }
+  ]
 }

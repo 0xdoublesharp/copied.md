@@ -246,7 +246,11 @@ pub(crate) fn convert(
         diagnostics.push(diagnostic(
             DiagnosticCode::LengthExceeded,
             DiagnosticSeverity::Warning,
-            "This exceeds the standard X post limit of 280 weighted characters.",
+            if improved {
+                "This exceeds the standard Twitter post limit of 280 weighted characters."
+            } else {
+                "This exceeds the standard X post limit of 280 weighted characters."
+            },
         ));
     }
 

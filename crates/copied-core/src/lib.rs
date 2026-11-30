@@ -159,7 +159,7 @@ pub const TARGETS: &[CopyTargetDefinition] = &[
     },
     CopyTargetDefinition {
         id: CopyTarget::Twitter,
-        label: Cow::Borrowed("X"),
+        label: Cow::Borrowed("Twitter"),
         rich: false,
         enabled_by_default: None,
     },

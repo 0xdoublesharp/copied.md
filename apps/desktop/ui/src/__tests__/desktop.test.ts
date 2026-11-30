@@ -208,6 +208,8 @@ describe('format picker', () => {
     expect(grid.style.getPropertyValue('--columns')).toBe(String(columns));
     expect(grid.querySelectorAll('button svg[viewBox="0 0 24 24"]')).toHaveLength(6);
     expect(Object.keys(formatIcons)).toHaveLength(15);
+    expect(formatIcons.twitter.accent).toBe('#087fbc');
+    expect(formatIcons.twitter.paths[0].transform).toBe('translate(2.4 2.4) scale(0.8)');
   });
 
   it('moves focus with arrows, Home and End, then copies the highlighted format', async () => {

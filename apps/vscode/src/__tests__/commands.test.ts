@@ -331,7 +331,7 @@ describe('VS Code copy commands', () => {
     expect(mocks.write).toHaveBeenCalledWith('<h1>Title</h1>');
   });
 
-  it('warns about X limits without truncating', async () => {
+  it('warns about Twitter limits without truncating', async () => {
     const text = '漢'.repeat(150);
     mocks.editor = editor([selection(0, text)]);
     await handler('copied-md.copyTo.twitter')();

@@ -1,10 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import { TwitterConverter } from '../twitter';
+import { convertMarkdown, targets } from '../index';
 import { toBold, toItalic } from '../unicode';
 import { FIXTURES } from './fixtures';
 
 describe('TwitterConverter', () => {
   const converter = new TwitterConverter();
+
+  it('uses the Twitter name in the catalog, compatibility converter, and limit warning', () => {
+    expect(targets.find(({ id }) => id === 'twitter')?.label).toBe('Twitter');
+    expect(converter.label).toBe('Twitter');
+    expect(convertMarkdown('漢'.repeat(150), 'twitter').diagnostics[0]?.message).toBe(
+      'This exceeds the standard Twitter post limit of 280 weighted characters.',
+    );
+  });
 
   it('handles empty input', () => {
     expect(converter.convert(FIXTURES.empty).payload['text/plain']).toBe('');

@@ -1,11 +1,11 @@
-//! X (Twitter) weighted length: `twitter-text` 3.1 `parseTweet` with the v3
+//! Twitter weighted length: `twitter-text` 3.1 `parseTweet` with the v3
 //! configuration (scale 100, default weight 200, Latin ranges weight 100, URLs
 //! count as 23 characters, emoji sequences count once).
 
 use super::xlen_data::{EMOJI, TLDS};
 use unicode_normalization::UnicodeNormalization;
 
-/// Standard X post limit in weighted characters.
+/// Standard Twitter post limit in weighted characters.
 pub const X_LIMIT: usize = 280;
 const TRANSFORMED_URL_LENGTH: usize = 23;
 const SCALE: usize = 100;
@@ -479,7 +479,7 @@ fn emoji_entities(chars: &[char]) -> Vec<(usize, usize)> {
     found
 }
 
-/// Weighted length of `text` in X characters.
+/// Weighted length of `text` in Twitter characters.
 pub fn weighted_length(text: &str) -> usize {
     let chars: Vec<char> = text.nfc().collect();
     let urls: std::collections::HashMap<usize, usize> = extract_urls(&chars)

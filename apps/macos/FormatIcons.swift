@@ -19,7 +19,7 @@ struct FormatIcon {
         case "whatsapp": self.init(0x167A4A, symbol: "phone.bubble.fill")
         case "reddit": self.init(0xCC3900, artwork: Self.reddit)
         case "facebook": self.init(0x1861CF, artwork: Self.facebook)
-        case "twitter": self.init(0x111318, artwork: Self.x)
+        case "twitter": self.init(0x087FBC, artwork: Self.twitter)
         case "sms": self.init(0x287948, symbol: "message.fill")
         default: self.init(0x505D71, symbol: "doc")
         }
@@ -176,26 +176,25 @@ struct FormatIcon {
     YP5Q60NqGTv3Z5G6rLCaGP6nsm3Q7H++Jk8b9gBrgXURcTyRiwD8B9Efu5LGHwJdAAAAAElFTkSuQmCC
     """
 
-    private static let x = """
-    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
+    // Same Simple Icons 9.21.0 bird as the shared desktop icon.
+    private static let twitter = """
+    iVBORw0KGgoAAAANSUhEUgAAAEIAAABCCAYAAADjVADoAAAABmJLR0QA/wD/AP+gvaeTAAAE50lEQVR4nO2bW4hVVRyHvzWalUZh
+    eMkQU+tBI8QkcXyQLHtQoqSieikikKKoqITssSSsh4oMIqOSkKgQKQzUsAuU2kxWSEkiluKlxKKsyVujzvl6WEc5jueyz2XvPcL5
+    YBjOrNtv/WbttdZe63+gTZs2bdq0SUrIW0AS1CuA2cAsYAwwAjgK/A5sBb4EukMIJ/PSmCrqTepatWBt9qhPqxcnrHuo+ph6fqUM
+    I1vamwZQx6irEnS+HPvUW6vUfam6SP1NfbOaiG/Ue1LpYQLUaeqBBk0oZbEainUOVW9T31OPFNOPq5MribixJNPcTB2I7XeqPS0w
+    4RRr1I1qb5m0Z6sJWV6S8bA6M0MTxqj7W2hCNbrUIdXE/NyvwGH15oyM+CQjE7aow0va7VCvLRUyskLBE+r9KZswNyMT1qkj1MHq
+    DPV5dac6r1TMpCoVFNQl6uCUjNiQsgGq29RlxsXgWMnfl/QXMz1BZZvVq1pswniT7RPS4AO1A6CjRNOxBLqnA9+p91pcmlrAfPLZ
+    4a4F7gshFOBMI3YBJqjgEmAF0G1rVpWpLaijXj4Gbg8h9JZNVXfVObT61LfVcY0qUje1dLBXp6C+oA6qJWppgw2cMD5vMxow4vsW
+    dTIJj1TS0dHv86p6O1JkMHA38XHpUh9VxyYs219DmmxPKmIj8HWTjXUCrwJ7i6YsUmepwyrk39Nke/VQcVI+Y18QQlBdSDSj2Zk8
+    EE3pLH7uU38CthA7v7/4k2S1ahVHKiWU7az6EvBkanLyY0oIYWu5hErP51PAuvT05Ma/lRJOG6HOU19UJ4QQ+oA7gQ+zUJcRJ4mP
+    YllKR8RRYCGwU90MPEccFV2pysuOvSGEE5USSyfLU24F4lZ6epqqcmBntcTSEfELcCBdLbnyY7XE00aEEAQ+S11Ofmyqlth/1ah8
+    qntuI/UYEUL4CuhOU1FObA8h/FEtQ7l9xMNAxdn1HOWjWhnOMiKEsAVYnIqc/KhpRKUtdgCWAQ+0WlEO7AYmFheDipTdYhcLPQS8
+    QrJTq4HM8lomQII3THU+8AYwuhWqMqYXGFdrooQEhyIhhNXAROL2e2/z2jJlZRIToMaIUCcW8xws/h4F3AU8DgyvUnQgUACmVnrt
+    7k+tC5tJwJqmJeXDu0lNgNojogPYAVzZrKqM6QUmhRB2Jy1QdY4oXn6ciydVS+sxARKeS6oriQc15wI7iHNDXWehSY24kBiwNdDP
+    KArA7BDChnoLJrpTKLp7C/BtvQ1kzMuNmFA36jD1HfO7va7GF6YUtlDNkDlqd84dL2WPTUYDNnWJo3YCdwBzgMnABc3U1yB/AzeE
+    EH7Ioe2zMYbjNHqJ3Cj/qNfl3ffTGMOOujI2occ4IvNHHW6MN/gvYxN+Vafl3f9TMZHPqAczNkDjJH1Znp0foS5Q16snczCgoL6u
+    pjIhB/Ua4inUQWAIMAi4CBgPTACmADOJb6J5fa1hH7AghLA+tRbUUcbQ474c/su1OK6+pl6SmgFlDJmmrnZg7BoL6vu2OKazEUNW
+    eGZ0alYcUt9S8wg5LI9xcnzCuD9Ic5T0GVeCB0347Zs0SPoaPg6YS/xe1fXA5U22uw/4HFgPfBpC+LPJ+pqmoVVAHU1cTa4GxhKN
+    GQWcR1xxjgOHgB5iuM5fxNC+bcR7yJ6mlbdp06ZNmza58T8X9o1LnaiC8AAAAABJRU5ErkJggg==
     """
 }

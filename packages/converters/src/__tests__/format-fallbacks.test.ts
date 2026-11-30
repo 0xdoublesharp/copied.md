@@ -61,7 +61,7 @@ describe('format compatibility', () => {
     ['Slack', SlackConverter],
     ['SMS', SmsConverter],
     ['Telegram', TelegramConverter],
-    ['X', TwitterConverter],
+    ['Twitter', TwitterConverter],
   ])(
     'retains only the readable value of unknown nodes supplied by a %s parser extension',
     (_platform, Converter) => {

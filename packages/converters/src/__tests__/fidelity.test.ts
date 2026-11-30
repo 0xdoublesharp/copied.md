@@ -130,7 +130,7 @@ describe('Markdown fidelity', () => {
     );
   });
 
-  it('counts X text by platform weights without removing content', () => {
+  it('counts Twitter text by platform weights without removing content', () => {
     const plain = '漢'.repeat(140) + ' https://example.com';
     const result = convertMarkdown(plain, 'twitter');
     expect(result.representations['text/plain']).toBe(plain);

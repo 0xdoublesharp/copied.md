@@ -17,7 +17,7 @@ const targetDefinitions = [
   { id: 'signal', label: 'Signal', rich: true },
   { id: 'reddit', label: 'Reddit', rich: false },
   { id: 'facebook', label: 'Facebook', rich: false },
-  { id: 'twitter', label: 'X', rich: false },
+  { id: 'twitter', label: 'Twitter', rich: false },
   { id: 'sms', label: 'SMS', rich: false },
   { id: 'slack-api', label: 'Slack API (mrkdwn)', rich: false },
   { id: 'teams', label: 'Teams', rich: true, enabledByDefault: false },
@@ -126,7 +126,7 @@ export function convertMarkdown(
     diagnostics.push({
       code: 'length-exceeded',
       severity: 'warning',
-      message: 'This exceeds the standard X post limit of 280 weighted characters.',
+      message: 'This exceeds the standard Twitter post limit of 280 weighted characters.',
     });
   }
 

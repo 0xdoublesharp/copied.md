@@ -242,12 +242,17 @@ fn discord_caps_headings_and_links_images() {
 }
 
 #[test]
-fn x_counts_weighted_characters() {
+fn twitter_counts_weighted_characters() {
+    assert_eq!(CopyTarget::Twitter.definition().label, "Twitter");
     let text = format!("{} https://example.com", "漢".repeat(140));
     let result = convert(&text, CopyTarget::Twitter);
     assert_eq!(result.representations.plain, text);
     assert_eq!(result.metrics.output_length, 304);
     assert_eq!(result.metrics.limit, Some(280));
+    assert_eq!(
+        result.diagnostics[0].message,
+        "This exceeds the standard Twitter post limit of 280 weighted characters."
+    );
     assert_eq!(
         codes(&result),
         [(DiagnosticCode::LengthExceeded, DiagnosticSeverity::Warning)]
