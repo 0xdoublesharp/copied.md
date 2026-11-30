@@ -23,6 +23,12 @@ describe('FacebookConverter', () => {
   it('converts bold+italic to Unicode bold italic characters', () => {
     const result = converter.convert(FIXTURES.boldItalic);
     expect(result.payload['text/plain']).toBe(toBoldItalic('bold and italic'));
+    expect(converter.convert('# *bold **still bold italic***').payload['text/plain']).toBe(
+      '◆ ' + toBoldItalic('bold still bold italic'),
+    );
+    expect(converter.convert('***bold *still bold italic****').payload['text/plain']).toBe(
+      toBoldItalic('bold still bold italic'),
+    );
   });
 
   it('strips strikethrough (no Unicode equivalent)', () => {

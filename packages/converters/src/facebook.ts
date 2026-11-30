@@ -115,9 +115,15 @@ export class FacebookConverter extends BaseConverter {
             }
           }
           case 'strong':
-            return this.processInline(node.children, style === 'italic' ? 'bolditalic' : 'bold');
+            return this.processInline(
+              node.children,
+              style === 'italic' || style === 'bolditalic' ? 'bolditalic' : 'bold',
+            );
           case 'emphasis':
-            return this.processInline(node.children, style === 'bold' ? 'bolditalic' : 'italic');
+            return this.processInline(
+              node.children,
+              style === 'bold' || style === 'bolditalic' ? 'bolditalic' : 'italic',
+            );
           case 'delete':
             return this.processInline(node.children, style);
           case 'inlineCode':

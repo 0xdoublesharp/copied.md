@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { TwitterConverter } from '../twitter';
 import { convertMarkdown, targets } from '../index';
-import { toBold, toItalic } from '../unicode';
+import { toBold, toItalic, toBoldItalic } from '../unicode';
 import { FIXTURES } from './fixtures';
 
 describe('TwitterConverter', () => {
@@ -27,6 +27,15 @@ describe('TwitterConverter', () => {
   it('converts italic to Unicode italic characters', () => {
     const result = converter.convert(FIXTURES.italic);
     expect(result.payload['text/plain']).toBe(toItalic('italic text'));
+  });
+
+  it('preserves bold+italic across nested emphasis and strong spans', () => {
+    expect(converter.convert('# *bold **still bold italic***').payload['text/plain']).toBe(
+      '◆ ' + toBoldItalic('bold still bold italic'),
+    );
+    expect(converter.convert('***bold *still bold italic****').payload['text/plain']).toBe(
+      toBoldItalic('bold still bold italic'),
+    );
   });
 
   it('converts headings to bold Unicode', () => {
