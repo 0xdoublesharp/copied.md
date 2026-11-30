@@ -69,11 +69,6 @@ export function convertMarkdown(
   if (!profile) throw new RangeError('Unknown copy target: ' + target);
   const { tree, diagnostics } = readMarkdown(markdown, options.sourceUrl);
   const markdownTarget = target === 'discord' || target === 'reddit';
-  let hasImages = false;
-  visit(tree, 'image', () => {
-    hasImages = true;
-    return EXIT;
-  });
   const plain = markdownTarget
     ? renderMarkdown(tree, target)
     : renderText(tree, {
@@ -113,12 +108,19 @@ export function convertMarkdown(
     if (target === 'html-source') representations['text/plain'] = html;
     else representations['text/html'] = html;
   }
-  if (hasImages && (profile.rich || target === 'html-source'))
-    diagnostics.push({
-      code: 'formatting-omitted',
-      severity: 'info',
-      message: 'Images are represented as links.',
+  if (profile.rich || target === 'html-source') {
+    let hasImages = false;
+    visit(tree, 'image', () => {
+      hasImages = true;
+      return EXIT;
     });
+    if (hasImages)
+      diagnostics.push({
+        code: 'formatting-omitted',
+        severity: 'info',
+        message: 'Images are represented as links.',
+      });
+  }
 
   const output = representations['text/plain'];
   const weighted = target === 'twitter' ? twitterText.parseTweet(output).weightedLength : undefined;

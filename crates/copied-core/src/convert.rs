@@ -59,8 +59,7 @@ pub(crate) fn convert(
     let source_url = options.source_url.as_deref();
     let document = read_markdown(&source, source_url);
     let children = &document.children;
-    let mut diagnostics = document.diagnostics.clone();
-    let images = has_images(children);
+    let mut diagnostics = document.diagnostics;
     let telegram_markdown =
         improved && target == CopyTarget::Telegram && !options.decorative_unicode;
 
@@ -232,7 +231,7 @@ pub(crate) fn convert(
         }
     }
 
-    if images && (definition.rich || target == CopyTarget::HtmlSource) {
+    if (definition.rich || target == CopyTarget::HtmlSource) && has_images(children) {
         diagnostics.push(diagnostic(
             DiagnosticCode::FormattingOmitted,
             DiagnosticSeverity::Info,

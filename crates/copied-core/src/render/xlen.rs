@@ -12,6 +12,7 @@ const SCALE: usize = 100;
 const DEFAULT_WEIGHT: usize = 200;
 const MAX_URL_LENGTH: usize = 4096;
 const MAX_TCO_SLUG_LENGTH: usize = 40;
+const MAX_EMOJI_CHARS: usize = 8;
 
 fn char_weight(ch: char) -> usize {
     match u32::from(ch) {
@@ -126,30 +127,47 @@ fn is_preceding(ch: char) -> bool {
         ))
 }
 
+fn match_ci_end(chars: &[char], at: usize, limit: usize, needle: &str) -> Option<usize> {
+    let mut index = at;
+    for expected in needle.chars() {
+        if index >= limit {
+            return None;
+        }
+        let ch = chars[index];
+        if ch != expected && !ch.to_lowercase().eq(expected.to_lowercase()) {
+            return None;
+        }
+        index += 1;
+    }
+    Some(index)
+}
+
 fn starts_with_ci(chars: &[char], at: usize, needle: &str) -> bool {
-    let count = needle.chars().count();
-    chars.get(at..at + count).is_some_and(|window| {
-        window
-            .iter()
-            .zip(needle.chars())
-            .all(|(&ch, expected)| ch == expected || ch.to_lowercase().eq(expected.to_lowercase()))
-    })
+    match_ci_end(chars, at, chars.len(), needle).is_some()
 }
 
 /// TLD (or punycode label) at `at`, honoring the `(?=[^0-9a-zA-Z@+-]|$)` lookahead.
 fn match_tld(chars: &[char], at: usize, limit: usize) -> Option<usize> {
+    if at >= limit {
+        return None;
+    }
+    let first = chars[at];
+    let first_ascii = first.is_ascii().then(|| first.to_ascii_lowercase() as u8);
     let boundary = |end: usize| {
         end >= limit
             || !(chars[end].is_ascii_alphanumeric() || matches!(chars[end], '@' | '+' | '-'))
     };
     for tld in TLDS {
-        let len = tld.chars().count();
-        if at + len <= limit && starts_with_ci(chars, at, tld) && boundary(at + len) {
-            return Some(at + len);
+        if first_ascii.is_some_and(|byte| tld.as_bytes()[0] != byte) {
+            continue;
+        }
+        if let Some(end) = match_ci_end(chars, at, limit, tld)
+            && boundary(end)
+        {
+            return Some(end);
         }
     }
-    if at + 4 <= limit && starts_with_ci(chars, at, "xn--") {
-        let mut end = at + 4;
+    if let Some(mut end) = match_ci_end(chars, at, limit, "xn--") {
         while end < limit && (chars[end].is_ascii_alphanumeric() || chars[end] == '-') {
             end += 1;
         }
@@ -451,9 +469,19 @@ fn extract_urls(chars: &[char]) -> Vec<(usize, usize)> {
     urls
 }
 
-fn emoji_at(chars: &[char], index: usize) -> Option<usize> {
-    let max = (chars.len() - index).min(12);
-    let mut candidate = String::new();
+fn can_start_emoji(chars: &[char], index: usize) -> bool {
+    let first = chars[index];
+    first >= '\u{a9}'
+        || (matches!(first, '#' | '*' | '0'..='9')
+            && matches!(chars.get(index + 1), Some('\u{fe0f}' | '\u{20e3}')))
+}
+
+fn emoji_at(chars: &[char], index: usize, candidate: &mut String) -> Option<usize> {
+    if !can_start_emoji(chars, index) {
+        return None;
+    }
+    let max = (chars.len() - index).min(MAX_EMOJI_CHARS);
+    candidate.clear();
     let mut best = None;
     for length in 1..=max {
         candidate.push(chars[index + length - 1]);
@@ -466,9 +494,10 @@ fn emoji_at(chars: &[char], index: usize) -> Option<usize> {
 
 fn emoji_entities(chars: &[char]) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
+    let mut candidate = String::with_capacity(32);
     let mut index = 0;
     while index < chars.len() {
-        match emoji_at(chars, index) {
+        match emoji_at(chars, index, &mut candidate) {
             Some(length) => {
                 found.push((index, length));
                 index += length;
@@ -482,25 +511,33 @@ fn emoji_entities(chars: &[char]) -> Vec<(usize, usize)> {
 /// Weighted length of `text` in Twitter characters.
 pub fn weighted_length(text: &str) -> usize {
     let chars: Vec<char> = text.nfc().collect();
-    let urls: std::collections::HashMap<usize, usize> = extract_urls(&chars)
-        .into_iter()
-        .map(|(s, e)| (s, e - s))
-        .collect();
-    let emoji: std::collections::HashMap<usize, usize> =
-        emoji_entities(&chars).into_iter().collect();
+    let urls = extract_urls(&chars);
+    let emojis = emoji_entities(&chars);
+    let mut url_cursor = 0;
+    let mut emoji_cursor = 0;
     let mut weighted = 0;
     let mut index = 0;
     while index < chars.len() {
-        if let Some(&length) = urls.get(&index) {
+        url_cursor += urls[url_cursor..].partition_point(|&(start, _)| start < index);
+        if let Some(&(start, end)) = urls.get(url_cursor)
+            && start == index
+        {
             weighted += TRANSFORMED_URL_LENGTH * SCALE;
-            index += length.max(1);
-        } else if let Some(&length) = emoji.get(&index) {
+            index += (end - start).max(1);
+            url_cursor += 1;
+            continue;
+        }
+        emoji_cursor += emojis[emoji_cursor..].partition_point(|&(start, _)| start < index);
+        if let Some(&(start, length)) = emojis.get(emoji_cursor)
+            && start == index
+        {
             weighted += DEFAULT_WEIGHT;
             index += length;
-        } else {
-            weighted += char_weight(chars[index]);
-            index += 1;
+            emoji_cursor += 1;
+            continue;
         }
+        weighted += char_weight(chars[index]);
+        index += 1;
     }
     weighted / SCALE
 }
@@ -563,8 +600,24 @@ mod tests {
             ("go to EXAMPLE.COM now", 33),
             ("https://example.com/(x)", 23),
             ("x.com/@user/", 23),
+            ("example.", 8),
         ] {
             assert_eq!(weighted_length(text), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn fast_paths_match_generated_tables() {
+        for &tld in TLDS {
+            assert_ne!(tld, "");
+            assert_eq!(tld.to_lowercase(), tld);
+            let first = tld.chars().next().unwrap();
+            assert!(first.is_ascii() || !first.to_lowercase().all(|c| c.is_ascii()));
+        }
+        for emoji in EMOJI {
+            let chars: Vec<char> = emoji.chars().collect();
+            assert!(chars.len() <= MAX_EMOJI_CHARS, "{emoji}");
+            assert!(can_start_emoji(&chars, 0), "{emoji}");
         }
     }
 }
