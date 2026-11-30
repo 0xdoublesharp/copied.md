@@ -25,6 +25,11 @@ By default, the shortcut copies immediately and opens the picker so you can choo
 To go the other way, copy formatted content and choose **Copy Rich Text as Markdown** from the tray menu. The command reads HTML from the clipboard and writes GitHub Flavored Markdown.
 
 <p align="center">
+  <img src="assets/desktop-picker-twitter.png" alt="Format picker previewing Twitter with weighted character count and 280-character limit warning." width="49%">
+  <img src="assets/desktop-picker-filter.png" alt="Type-to-filter in the format picker with an aligned monospace Slack table preview." width="49%">
+</p>
+
+<p align="center">
   <img src="assets/desktop-welcome.png" alt="Desktop welcome panel with a sample conversion." width="49%">
   <img src="assets/desktop-settings.png" alt="Settings for the picker, shortcut, and per-app formats." width="49%">
 </p>
