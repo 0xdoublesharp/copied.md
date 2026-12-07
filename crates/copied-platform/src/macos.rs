@@ -21,8 +21,7 @@ pub(crate) fn capabilities() -> PlatformCapabilities {
         background_clipboard: true,
         global_shortcuts: ShortcutCapability::Direct,
         active_app_detection: true,
-        launch_at_login: MacLoginItem.status() != LoginItemStatus::Unsupported
-            && can_register_bundle(&main_bundle_path()),
+        launch_at_login: login_service_available() && can_register_bundle(&main_bundle_path()),
     }
 }
 
@@ -69,9 +68,15 @@ fn main_bundle_path() -> std::path::PathBuf {
     autoreleasepool(|_| NSBundle::mainBundle().bundlePath().to_string().into())
 }
 
-/// Registration is disabled for translocated bundles and read-only volumes.
+/// Registration needs an app bundle on a writable volume outside App Translocation.
 #[allow(unsafe_code)]
 pub fn can_register_bundle(path: &Path) -> bool {
+    if !path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("app"))
+    {
+        return false;
+    }
     let path = path.to_string_lossy();
     !path.contains("/AppTranslocation/")
         && autoreleasepool(|_| {
@@ -88,7 +93,10 @@ pub fn can_register_bundle(path: &Path) -> bool {
 
 fn login_status(status: SMAppServiceStatus) -> LoginItemStatus {
     match status {
-        SMAppServiceStatus::NotRegistered => LoginItemStatus::Disabled,
+        // macOS can report NotFound before the app has ever registered.
+        SMAppServiceStatus::NotRegistered | SMAppServiceStatus::NotFound => {
+            LoginItemStatus::Disabled
+        }
         SMAppServiceStatus::Enabled => LoginItemStatus::Enabled,
         SMAppServiceStatus::RequiresApproval => LoginItemStatus::RequiresApproval,
         _ => LoginItemStatus::Unsupported,
@@ -157,7 +165,11 @@ mod tests {
         assert!(!can_register_bundle(Path::new(
             "/private/AppTranslocation/Instance/copied.md.app"
         )));
-        assert!(can_register_bundle(&main_bundle_path()));
+    }
+
+    #[test]
+    fn unpackaged_binary_does_not_support_login_registration() {
+        assert!(!can_register_bundle(Path::new("/build/debug")));
     }
 
     #[test]
@@ -167,7 +179,7 @@ mod tests {
         assert_eq!(actual.global_shortcuts, ShortcutCapability::Direct);
         assert_eq!(
             actual.launch_at_login,
-            MacLoginItem.status() != LoginItemStatus::Unsupported
+            login_service_available() && can_register_bundle(&main_bundle_path())
         );
         // Querying the system does not register a login item.
         let _ = MacLoginItem.status();
@@ -175,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn login_status_maps_approval_and_missing_service() {
+    fn login_status_maps_approval_and_allows_first_registration() {
         for (native, expected) in [
             (SMAppServiceStatus::NotRegistered, LoginItemStatus::Disabled),
             (SMAppServiceStatus::Enabled, LoginItemStatus::Enabled),
@@ -183,7 +195,7 @@ mod tests {
                 SMAppServiceStatus::RequiresApproval,
                 LoginItemStatus::RequiresApproval,
             ),
-            (SMAppServiceStatus::NotFound, LoginItemStatus::Unsupported),
+            (SMAppServiceStatus::NotFound, LoginItemStatus::Disabled),
         ] {
             assert_eq!(login_status(native), expected);
         }
