@@ -16,7 +16,7 @@ To convert copied HTML to GitHub Flavored Markdown, choose **Copy Rich Text as M
 
 ## Paste tools
 
-Open **Settings → Paste tools** to enable the extra shortcuts. Tray actions also work with the shortcuts off.
+Select **Settings → Paste tools → Enable extra shortcuts** to turn on the shortcuts below. You can also use these actions from the tray with the shortcuts off.
 
 | Action                     | macOS | Windows and X11  |
 | -------------------------- | ----- | ---------------- |

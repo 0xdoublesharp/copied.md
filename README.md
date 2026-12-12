@@ -14,7 +14,7 @@ copied.md converts text on your device. Use the desktop app on macOS, Windows, o
 
 ## Desktop
 
-Check [GitHub Releases](https://github.com/0xdoublesharp/copied.md/releases) for downloads, or [build the desktop app from source](apps/desktop/README.md#build-from-source).
+Download copied.md from [GitHub Releases](https://github.com/0xdoublesharp/copied.md/releases), read the [changelog](CHANGELOG.md) or [build the desktop app from source](apps/desktop/README.md#build-from-source).
 
 1. Copy Markdown from an editor, a chat reply, or another app.
 2. Switch to the app where you want to paste. Press **Control–Command–C** (`⌃⌘C`) on macOS or **Ctrl+Shift+Alt+C** on Windows or X11. You can also choose **Copy Markdown As…** from the tray menu. Clipboard and shortcut availability on Wayland depends on your desktop session. [Linux session capabilities](docs/app-store-and-packaging.md#session-capabilities)
@@ -22,7 +22,7 @@ Check [GitHub Releases](https://github.com/0xdoublesharp/copied.md/releases) for
 
 By default, the shortcut copies immediately and opens the picker so you can choose a different format. When copied.md can identify the focused app, it can use that app’s format automatically. Set a per-app override in Settings. If you switch apps and use the shortcut again before copying anything else, copied.md reuses your original Markdown.
 
-Use [Paste tools](apps/desktop/README.md#paste-tools) to split long messages, reopen your last source, save formatting profiles or enable extra shortcuts. On macOS, Smart Paste and Copy Selection As… work with accessible text fields.
+Use [Paste tools](apps/desktop/README.md#paste-tools) to split long messages, reopen your last source or save formatting profiles. On macOS, turn on **Settings → Paste tools → Enable extra shortcuts** and allow copied.md in **System Settings → Privacy & Security → Accessibility**. Then use **⌃⌘V** for Smart Paste or **⌃⌘S** for Copy Selection As….
 
 To go the other way, copy formatted content and choose **Copy Rich Text as Markdown** from the tray menu. The command reads HTML from the clipboard and writes GitHub Flavored Markdown.
 
@@ -84,7 +84,7 @@ To expose `list_copy_targets` and `convert_markdown` to an MCP client, configure
 
 ## Browser and VS Code extensions
 
-In the browser, select Markdown and right-click **Copy Markdown As…**, or paste Markdown into the extension popup. Enable ChatGPT or Claude in extension settings to add a **Copy as…** button to assistant replies. [Browser extension privacy](docs/browser-extension-privacy.md)
+In the browser, select Markdown and right-click **Copy Markdown As…**, or paste Markdown into the extension popup. In extension settings, enable **Detect the web app for the popup and shortcut** to suggest a visible format on sites such as Gmail, Slack, Discord, Reddit and Telegram. You can also enable ChatGPT or Claude to add a **Copy as…** button to assistant replies. [Browser extension privacy](docs/browser-extension-privacy.md)
 
 In VS Code, select Markdown and run **Copy Markdown As…**. With no selection in a Markdown file, the command offers to copy the whole file. [VS Code settings and macOS rich paste](apps/vscode/README.md)
 
