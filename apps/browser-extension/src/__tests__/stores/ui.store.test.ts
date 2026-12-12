@@ -94,6 +94,18 @@ describe('useUiStore', () => {
     expect(store.copied).toBe(true);
   });
 
+  it('clears copy feedback when a relative link resolves to a different page', () => {
+    const store = useUiStore();
+    store.inputMarkdown = '[Notes](notes)';
+    store.selectPlatform(Platform.Telegram);
+    store.sourceUrl = 'https://example.org/first/';
+    expect(store.previewText).toContain('https://example.org/first/notes');
+    store.markCopied();
+    store.sourceUrl = 'https://example.org/second/';
+    expect(store.previewText).toContain('https://example.org/second/notes');
+    expect(store.copied).toBe(false);
+  });
+
   it('clears expired copy feedback and rejects unknown formats', () => {
     vi.useFakeTimers();
     try {

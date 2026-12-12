@@ -114,7 +114,7 @@ try {
 const { result: preview, failed: previewFailed } = useMarkdownPreview(
   props.api,
   () => props.request.sourcePreview,
-  () => previewTarget.value?.id,
+  () => (previewExpanded.value ? previewTarget.value?.id : undefined),
   () => props.request.opId,
 );
 const copiedNotice = computed(() => {
@@ -158,6 +158,7 @@ function resetFilter() {
 
 watch(() => props.request.opId, resetFilter, { immediate: true });
 watch(filteredTargets, (targets) => {
+  hovered.value = undefined;
   if (!targets.some((target) => target.id === selected.value)) selected.value = targets[0]?.id;
 });
 

@@ -9,20 +9,26 @@ export function useMarkdownPreview(
 ) {
   const result = shallowRef<MarkdownConversion>();
   const failed = shallowRef(false);
+  // Keep at most one successful preview per format for the current copy.
+  const previews = new Map<CopyTarget, MarkdownConversion>();
   let generation = 0;
 
   watch(
     [source, target, () => operation?.()],
-    ([markdown, target], _, onCleanup) => {
+    ([markdown, target, opId], [previousSource, , previousOpId], onCleanup) => {
       const request = ++generation;
-      result.value = undefined;
+      if (markdown !== previousSource || opId !== previousOpId) previews.clear();
+      result.value = target && previews.get(target);
       failed.value = false;
-      if (markdown == null || !target) return;
+      if (markdown == null || !target || result.value) return;
 
       const timer = window.setTimeout(async () => {
         try {
           const conversion = await api.preview(markdown, target, null, false);
-          if (request === generation) result.value = conversion;
+          if (request === generation) {
+            previews.set(target, conversion);
+            result.value = conversion;
+          }
         } catch {
           if (request === generation) failed.value = true;
         }

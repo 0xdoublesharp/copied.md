@@ -268,7 +268,7 @@ describe('format picker', () => {
       label: 'Rich Text',
       warning: 'An unsupported link destination was omitted.',
     };
-    const { root } = await mount(state, async (args) =>
+    const { root, calls } = await mount(state, async (args) =>
       conversion(
         args?.target as CopyTarget,
         args?.target === 'slack-paste' ? 'Slack preview' : 'Rich preview',
@@ -298,9 +298,21 @@ describe('format picker', () => {
     expect(root.querySelector('.preview-label')?.textContent).toBe('Slack');
 
     root.querySelector('.format-grid')!.dispatchEvent(new MouseEvent('mouseleave'));
-    await vi.waitFor(() =>
-      expect(root.querySelector('.preview-text')?.textContent).toBe('Rich preview'),
-    );
+    await settle();
+    expect(root.querySelector('.preview-text')?.textContent).toBe('Rich preview');
+    expect(calls.filter(([command]) => command === 'preview_markdown')).toHaveLength(2);
+  });
+
+  it('previews the keyboard selection after filtering while a different card is hovered', async () => {
+    const state = fixture();
+    state.currentPicker!.sourcePreview = 'Hello';
+    const { root } = await mount(state);
+    button(root, 'Telegram').dispatchEvent(new MouseEvent('mouseenter'));
+    await settle();
+    expect(root.querySelector('.preview-label')?.textContent).toBe('Telegram');
+    await filter(root, 'te');
+    expect(root.querySelector('.preview-label')?.textContent).toBe('Rich Text');
+    expect(button(root, 'Copy Rich Text')).toBeDefined();
   });
 
   it('numbers the first nine displayed formats and immediately copies the corresponding card', async () => {
@@ -454,7 +466,7 @@ describe('format picker', () => {
     });
   });
 
-  it('remembers the collapsed preview when the picker is mounted again', async () => {
+  it('remembers collapsed previews and only requests the current format when expanded', async () => {
     const state = fixture();
     state.currentPicker!.sourcePreview = 'Hello';
     const { root } = await mount(state);
@@ -466,6 +478,16 @@ describe('format picker', () => {
     expect(root.querySelector<HTMLElement>('#picker-preview-output')?.style.display).toBe('none');
     const next = await mount(state);
     expect(button(next.root, 'Preview').getAttribute('aria-expanded')).toBe('false');
+    await key('ArrowRight');
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(next.calls.some(([command]) => command === 'preview_markdown')).toBe(false);
+    button(next.root, 'Preview').click();
+    await vi.waitFor(() =>
+      expect(next.calls).toContainEqual([
+        'preview_markdown',
+        { markdown: 'Hello', target: 'plain-text', sourceUrl: null, decorativeUnicode: false },
+      ]),
+    );
   });
 });
 

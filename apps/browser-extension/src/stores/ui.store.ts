@@ -45,7 +45,7 @@ export const useUiStore = defineStore('ui', () => {
   }
 
   watch(
-    [inputMarkdown, selectedPlatform, decorativeUnicode],
+    [inputMarkdown, sourceUrl, selectedPlatform, decorativeUnicode],
     () => {
       clearTimeout(timer);
       copied.value = false;
