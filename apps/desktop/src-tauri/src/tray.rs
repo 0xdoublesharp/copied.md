@@ -44,6 +44,7 @@ const MODES: [(&str, &str, ShortcutCopyMode); 3] = [
 
 pub(crate) struct TrayMenu {
     enabled: CheckMenuItem<tauri::Wry>,
+    next: MenuItem<tauri::Wry>,
     modes: Vec<(ShortcutCopyMode, CheckMenuItem<tauri::Wry>)>,
     login: CheckMenuItem<tauri::Wry>,
     shortcut_failure: MenuItem<tauri::Wry>,
@@ -55,6 +56,13 @@ pub(crate) struct TrayMenu {
 impl TrayMenu {
     pub(crate) fn install(app: &AppHandle) -> tauri::Result<Self> {
         let copy = MenuItem::with_id(app, "copy", "Copy Markdown As…", true, None::<&str>)?;
+        let next = MenuItem::with_id(app, "next-part", "Copy Next Part", false, None::<&str>)?;
+        let retry = MenuItem::with_id(app, "retry", "Fix Last Paste…", true, None::<&str>)?;
+        #[cfg(target_os = "macos")]
+        let paste = MenuItem::with_id(app, "smart-paste", "Smart Paste", true, None::<&str>)?;
+        #[cfg(target_os = "macos")]
+        let selection =
+            MenuItem::with_id(app, "selection", "Copy Selection As…", true, None::<&str>)?;
         let copy_as_markdown = MenuItem::with_id(
             app,
             "copy-as-markdown",
@@ -88,6 +96,12 @@ impl TrayMenu {
             app,
             &[
                 &copy,
+                #[cfg(target_os = "macos")]
+                &paste,
+                #[cfg(target_os = "macos")]
+                &selection,
+                &retry,
+                &next,
                 &copy_as_markdown,
                 &PredefinedMenuItem::separator(app)?,
                 &behavior,
@@ -116,6 +130,7 @@ impl TrayMenu {
             })
             .build(app)?;
         Ok(Self {
+            next,
             enabled,
             modes,
             login,
@@ -128,6 +143,9 @@ impl TrayMenu {
 
     pub(crate) fn refresh(&self, state: &DesktopState) -> tauri::Result<()> {
         let direct = state.capabilities.global_shortcuts == ShortcutCapability::Direct;
+        self.next.set_enabled(state.next_part.is_some())?;
+        self.next
+            .set_text(state.next_part.as_deref().unwrap_or("Copy Next Part"))?;
         self.enabled.set_enabled(direct)?;
         self.enabled.set_checked(state.shortcut_registered)?;
         let failure = state.shortcut_failure.as_deref();
@@ -166,6 +184,10 @@ impl TrayMenu {
                     if let Some(detail) = success_detail(state, target) {
                         self.toast.show(app, ToastKind::Success, &title, &detail);
                     }
+                }
+                Feedback::Success(title, detail) => {
+                    self.flash(app, &title);
+                    self.toast.show(app, ToastKind::Success, &title, &detail);
                 }
                 Feedback::CopiedMarkdown => {
                     self.flash(app, "Copied as Markdown");
@@ -277,7 +299,9 @@ fn handle_menu(app: &AppHandle, id: &str) {
     let result = with_desktop(app, |desktop| {
         match id {
             "copy" => desktop.start(Some(ShortcutCopyMode::Picker))?,
-            "copy-as-markdown" => desktop.copy_html_as_markdown()?,
+            "copy-as-markdown" | "retry" | "smart-paste" | "selection" | "next-part" => {
+                desktop.action(id)?
+            }
             "settings" => desktop.show_panel(Panel::Settings)?,
             "pin" => desktop.show_panel(Panel::AppPin)?,
             "shortcut-record" => desktop.show_panel(Panel::Shortcut)?,

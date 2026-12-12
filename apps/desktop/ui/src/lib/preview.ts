@@ -1,11 +1,12 @@
 import { shallowRef, watch } from 'vue';
-import type { CopyTarget, DesktopApi, MarkdownConversion } from './ipc';
+import type { CopyTarget, DesktopApi, MarkdownConversion, FormatProfile } from './ipc';
 
 export function useMarkdownPreview(
   api: DesktopApi,
   source: () => string | undefined,
   target: () => CopyTarget | undefined,
   operation?: () => number,
+  profile?: () => FormatProfile,
 ) {
   const result = shallowRef<MarkdownConversion>();
   const failed = shallowRef(false);
@@ -14,10 +15,15 @@ export function useMarkdownPreview(
   let generation = 0;
 
   watch(
-    [source, target, () => operation?.()],
-    ([markdown, target, opId], [previousSource, previousTarget, previousOpId], onCleanup) => {
+    [source, target, () => operation?.(), () => JSON.stringify(profile?.())],
+    (
+      [markdown, target, opId, style],
+      [previousSource, previousTarget, previousOpId, previousStyle],
+      onCleanup,
+    ) => {
       const request = ++generation;
-      const newSource = markdown !== previousSource || opId !== previousOpId;
+      const newSource =
+        markdown !== previousSource || opId !== previousOpId || style !== previousStyle;
       if (newSource) previews.clear();
       result.value = target && previews.get(target);
       failed.value = false;
@@ -25,9 +31,13 @@ export function useMarkdownPreview(
 
       const update = async () => {
         try {
-          const conversion = await api.preview(markdown, target, null, false);
+          const conversion =
+            opId == null
+              ? await api.preview(markdown, target, null, false)
+              : await api.previewPicker(opId, target, profile?.() ?? {});
           if (request === generation) {
-            previews.set(target, conversion);
+            // A single large message should not be retained once per destination.
+            if (conversion.metrics.sourceCodeUnits <= 64_000) previews.set(target, conversion);
             result.value = conversion;
           }
         } catch {

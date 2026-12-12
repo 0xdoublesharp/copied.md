@@ -579,3 +579,116 @@ fn copy_html_as_markdown_converts_clipboard_html_and_emits_markdown_feedback() {
 fn isolated_self_test_passes() {
     crate::self_test::isolated_checks().unwrap();
 }
+
+#[test]
+fn retry_and_parts_preserve_the_source_and_stop_when_the_clipboard_changes() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut desktop = desktop(
+        FakeBoard::with_text("9. Dig\n\n10. Sow"),
+        folder.path().join("config.json"),
+        ConfigV2::default(),
+        CountingFactory::default(),
+    );
+    assert!(desktop.action("retry").is_err());
+    desktop.engine.config.tools.history = true;
+    desktop.start(Some(ShortcutCopyMode::CopyOnly)).unwrap();
+    desktop
+        .engine
+        .board
+        .write(
+            &copied_core::ClipboardPayload {
+                plain: "newer".into(),
+                ..Default::default()
+            },
+            None,
+        )
+        .unwrap();
+    desktop.action("retry").unwrap();
+    assert_eq!(desktop.engine.board.read_text().unwrap().text, "newer");
+    let id = desktop.state().current_picker.unwrap().op_id;
+    let parts = desktop
+        .prepared(id, Default::default())
+        .unwrap()
+        .split(CopyTarget::Telegram, 7)
+        .unwrap();
+    assert!(
+        desktop
+            .copy_parts(OpId(id.0 + 1), parts.clone(), 0)
+            .is_err()
+    );
+    desktop.copy_parts(id, parts.clone(), 0).unwrap();
+    assert_eq!(desktop.engine.board.read_text().unwrap().text, "9. Dig");
+    assert!(desktop.next_label().unwrap().contains("2 of 2"));
+    desktop.action("next-part").unwrap();
+    assert_eq!(desktop.engine.board.read_text().unwrap().text, "10. Sow");
+    assert!(desktop.next_label().is_none());
+    assert_eq!(
+        desktop.engine.last_source().unwrap().markdown,
+        "9. Dig\n\n10. Sow"
+    );
+    let history_id = desktop.engine.recent().next().unwrap().0;
+    desktop.recent_source(history_id).unwrap();
+    let second = desktop.state().current_picker.unwrap().op_id;
+    desktop.copy_parts(second, parts, 0).unwrap();
+    desktop
+        .engine
+        .board
+        .write(
+            &copied_core::ClipboardPayload {
+                plain: "external".into(),
+                ..Default::default()
+            },
+            None,
+        )
+        .unwrap();
+    assert!(desktop.action("next-part").is_err());
+    assert!(desktop.next_label().is_none());
+    assert_eq!(desktop.engine.board.read_text().unwrap().text, "external");
+    desktop
+        .update_config(ConfigPatch {
+            tools: Some(Default::default()),
+            ..Default::default()
+        })
+        .unwrap();
+    assert!(desktop.recent_source(history_id).is_err());
+    assert!(desktop.engine.last_source().is_none());
+}
+
+#[test]
+fn optional_shortcut_conflict_rolls_back_the_entire_group() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut desktop = desktop(
+        FakeBoard::with_text(SOURCE),
+        folder.path().join("config.json"),
+        ConfigV2::default(),
+        CountingFactory::default(),
+    );
+    for code in ["KeyV", "KeyX"] {
+        desktop.actions.push((
+            ShortcutSpec {
+                code: code.into(),
+                ..default_shortcut()
+            },
+            DesktopShortcut::from_backend(ShortcutBackendWithConflict::default()),
+        ));
+    }
+    let patch = ConfigPatch {
+        tools: Some(copied_config::PasteTools {
+            shortcuts: true,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    assert!(desktop.update_config(patch.clone()).is_err());
+    assert!(!desktop.engine.config.tools.shortcuts);
+    assert!(
+        desktop
+            .actions
+            .iter()
+            .all(|(_, backend)| backend.current().is_none())
+    );
+    desktop.actions.pop();
+    desktop.update_config(patch).unwrap();
+    assert!(desktop.actions[0].1.current().is_some());
+    assert!(desktop.state().shortcut_registered);
+}

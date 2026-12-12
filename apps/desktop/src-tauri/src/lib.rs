@@ -7,6 +7,8 @@ use copied_engine::CopyEngine;
 use tauri::{AppHandle, Manager};
 use thiserror::Error;
 
+#[cfg(target_os = "macos")]
+mod accessibility;
 mod commands;
 mod config;
 mod desktop;
@@ -25,6 +27,8 @@ pub use self_test::self_test;
 
 #[derive(Debug, Error)]
 pub enum DesktopError {
+    #[error("{0}")]
+    Action(&'static str),
     #[error("Could not locate the configuration directory.")]
     MissingConfigPath,
     #[error("The desktop state is unavailable.")]
@@ -72,6 +76,7 @@ fn with_desktop<T>(
             .lock()
             .map_err(|_| DesktopError::Unavailable)?;
         let result = action(&mut desktop);
+        desktop.expire_queue();
         if let Some(error) = desktop.engine.picker.failure.take() {
             desktop
                 .engine
@@ -119,7 +124,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         DesktopNotifier::default(),
         config,
     );
-    let desktop = Desktop::new(engine, path, shortcut, capabilities, active_app, login);
+    let mut desktop = Desktop::new(engine, path, shortcut, capabilities, active_app, login);
+    desktop.install_actions(app.handle());
     app.manage(DesktopRuntime {
         desktop: Mutex::new(desktop),
         quitting: AtomicBool::new(false),
@@ -156,6 +162,12 @@ pub fn run() -> Result<(), DesktopError> {
             commands::toggle_shortcut,
             commands::toggle_login_item,
             commands::preview_markdown,
+            commands::preview_picker,
+            commands::split_picker,
+            commands::copy_part,
+            commands::history,
+            commands::clear_history,
+            commands::use_history,
         ])
         .build(tauri::generate_context!())?
         .run(|app, event| {

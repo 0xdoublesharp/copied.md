@@ -23,7 +23,31 @@ export interface TargetDefinition {
   enabledByDefault?: boolean;
 }
 
+export interface FormatProfile {
+  cleanup?: boolean;
+  plainHeadings?: boolean;
+  linkLabels?: boolean;
+  tableRows?: boolean;
+  compact?: boolean;
+  dashes?: boolean;
+}
+
+export interface PasteTools {
+  shortcuts: boolean;
+  history: boolean;
+  profiles: Record<string, FormatProfile>;
+  appProfiles: Record<string, string>;
+}
+
+export interface SplitRequest {
+  opId: number;
+  target: CopyTarget;
+  profile: FormatProfile;
+  limit: number;
+}
+
 export interface ConfigV2 {
+  tools?: PasteTools;
   schemaVersion: 2;
   shortcut: ShortcutSpec;
   shortcutEnabled: boolean;
@@ -51,6 +75,7 @@ export interface PickerOpenRequest {
   copied?: { target: CopyTarget; label: string; warning?: string };
   suggested?: CopyTarget;
   sourcePreview?: string;
+  profile?: FormatProfile;
 }
 
 export interface DesktopState {
@@ -100,8 +125,17 @@ const tauriBridge: DesktopBridge = {
 export function createDesktopApi(bridge: DesktopBridge = tauriBridge) {
   return {
     getState: () => bridge.invoke<DesktopState>('get_desktop_state'),
-    choose: (opId: number, target: CopyTarget | null) =>
-      bridge.invoke<void>('picker_choose', { opId, target }),
+    choose: (opId: number, target: CopyTarget | null, profile?: FormatProfile) =>
+      bridge.invoke<void>('picker_choose', { opId, target, ...(profile ? { profile } : {}) }),
+    previewPicker: (opId: number, target: CopyTarget, profile: FormatProfile) =>
+      bridge.invoke<MarkdownConversion>('preview_picker', { opId, target, profile }),
+    split: (request: SplitRequest) =>
+      bridge.invoke<MarkdownConversion[]>('split_picker', { ...request }),
+    copyPart: (request: SplitRequest, index: number) =>
+      bridge.invoke<void>('copy_part', { ...request, index }),
+    history: (query: string) => bridge.invoke<[number, string][]>('history', { query }),
+    clearHistory: () => bridge.invoke<void>('clear_history'),
+    useHistory: (id: number) => bridge.invoke<void>('use_history', { id }),
     dismiss: (opId: number) => bridge.invoke<void>('picker_dismiss', { opId }),
     closePanel: () => bridge.invoke<void>('close_panel'),
     updateConfig: (patch: ConfigPatch) => bridge.invoke<ConfigV2>('update_config', { patch }),
@@ -131,6 +165,7 @@ export function createDesktopApi(bridge: DesktopBridge = tauriBridge) {
       }),
     onPickerOpen: (callback: (request: PickerOpenRequest) => void) =>
       bridge.listen('picker:open', callback),
+    onClose: (callback: () => void) => bridge.listen('desktop:closed', callback),
     onPanelOpen: (callback: (panel: Panel) => void) => bridge.listen('desktop:panel', callback),
   };
 }

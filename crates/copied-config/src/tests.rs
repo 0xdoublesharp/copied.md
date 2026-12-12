@@ -861,3 +861,30 @@ proptest! {
         prop_assert_eq!(load_config(&path).unwrap(), expected);
     }
 }
+
+#[test]
+fn paste_tools_are_optional_and_round_trip() {
+    let mut config = ConfigV2::default();
+    let mut tools = PasteTools {
+        history: true,
+        ..Default::default()
+    };
+    tools.profiles.insert(
+        "notes".into(),
+        copied_core::FormatProfile {
+            compact: true,
+            ..Default::default()
+        },
+    );
+    tools.app_profiles.insert("app".into(), "notes".into());
+    config
+        .apply_patch(ConfigPatch {
+            tools: Some(tools),
+            ..Default::default()
+        })
+        .unwrap();
+    let restored: ConfigV2 =
+        serde_json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
+    assert!(restored.tools.profile(Some("app")).compact);
+    assert!(!restored.tools.profile(None).compact);
+}

@@ -167,6 +167,8 @@ impl WindowFactory for TauriWindowFactory {
             .take()
             .filter(|_| frontmost_pid() == i32::try_from(std::process::id()).ok());
         window.hide()?;
+        // Drop previews, cached results and any active history searches in the hidden webview.
+        let _ = window.emit_to(WINDOW_LABEL, "desktop:closed", ());
         #[cfg(target_os = "macos")]
         if let Some(app) = restore
             .and_then(objc2_app_kit::NSRunningApplication::runningApplicationWithProcessIdentifier)

@@ -7,6 +7,8 @@ import {
   desktopApi,
   type CopyTarget,
   type DesktopApi,
+  type FormatProfile,
+  type SplitRequest,
   type DesktopState,
   type PickerOpenRequest,
   visibleTargets,
@@ -50,6 +52,12 @@ onMounted(async () => {
     const results = await Promise.allSettled([
       props.api.onPickerOpen(refresh),
       props.api.onPanelOpen(() => void refresh()),
+      props.api.onClose(() => {
+        opening.value = ++refreshGeneration;
+        state.value = undefined;
+        error.value = '';
+        pending.value = false;
+      }),
     ]);
     for (const result of results) {
       if (result.status === 'fulfilled') {
@@ -85,9 +93,14 @@ async function finish(action: () => Promise<void>) {
   }
 }
 
-function choose(target: CopyTarget | null) {
+function copyPart(request: SplitRequest, index: number) {
+  if (request.opId === state.value?.currentPicker?.opId)
+    void finish(() => props.api.copyPart(request, index));
+}
+
+function choose(target: CopyTarget | null, profile?: FormatProfile) {
   const request = state.value?.currentPicker;
-  if (request) void finish(() => props.api.choose(request.opId, target));
+  if (request) void finish(() => props.api.choose(request.opId, target, profile));
 }
 
 function dismiss() {
@@ -134,10 +147,12 @@ function closeSettings() {
       :targets="targets"
       :columns="state.config.pickerColumns"
       :active-app="state.activeApp"
+      :tools="state.config.tools"
       :pinned-formats="state.config.pinnedFormats"
       :auto-detect-app-format="state.config.autoDetectAppFormat"
       :busy="pending"
       @choose="choose"
+      @copy-part="copyPart"
       @dismiss="dismiss"
       @settings="settings = true"
     />

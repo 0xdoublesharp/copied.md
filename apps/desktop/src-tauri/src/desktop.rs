@@ -1,3 +1,5 @@
+mod tools;
+
 use std::{collections::BTreeMap, path::PathBuf};
 
 use copied_clipboard::Board;
@@ -25,6 +27,7 @@ use crate::{
 pub(crate) enum Feedback {
     Copied(CopyTarget),
     CopiedMarkdown,
+    Success(String, String),
     Warning(String, String),
     Error(String),
 }
@@ -58,10 +61,15 @@ pub(crate) struct DesktopState {
     pub(crate) panel: Option<Panel>,
     pub(crate) shortcut_registered: bool,
     pub(crate) shortcut_failure: Option<String>,
+    pub(crate) next_part: Option<String>,
 }
 
 pub(crate) struct Desktop<F: WindowFactory = TauriWindowFactory> {
     pub(crate) engine: CopyEngine<DesktopBoard, DesktopPicker<F>, DesktopNotifier>,
+    action_app: Option<tauri::AppHandle>,
+    pub(crate) actions: Vec<(ShortcutSpec, DesktopShortcut)>,
+    pub(crate) queue: Option<tools::Queue>,
+    pub(crate) split_preview: Option<crate::commands::SplitPreview>,
     path: PathBuf,
     shortcut: ShortcutController<DesktopShortcut>,
     recording_previous: Option<ShortcutSpec>,
@@ -83,6 +91,10 @@ impl<F: WindowFactory> Desktop<F> {
     ) -> Self {
         let mut desktop = Self {
             engine,
+            action_app: None,
+            actions: Vec::new(),
+            queue: None,
+            split_preview: None,
             path,
             shortcut: ShortcutController::new(shortcut),
             recording_previous: None,
@@ -121,6 +133,7 @@ impl<F: WindowFactory> Desktop<F> {
             panel: self.engine.picker.panel,
             shortcut_registered: self.shortcut.backend().current().is_some(),
             shortcut_failure: self.shortcut_failure.clone(),
+            next_part: self.next_label(),
         }
     }
 
@@ -159,8 +172,24 @@ impl<F: WindowFactory> Desktop<F> {
         op_id: OpId,
         target: Option<CopyTarget>,
     ) -> Result<(), DesktopError> {
+        let profile = self
+            .engine
+            .picker
+            .request
+            .as_ref()
+            .map(|r| r.profile)
+            .unwrap_or_default();
+        self.choose_profile(op_id, target, profile)
+    }
+
+    pub(crate) fn choose_profile(
+        &mut self,
+        op_id: OpId,
+        target: Option<CopyTarget>,
+        profile: copied_core::FormatProfile,
+    ) -> Result<(), DesktopError> {
         let previous = self.engine.config.last_target;
-        match self.engine.handle_picker_choice(op_id, target) {
+        match self.engine.choose_profile(op_id, target, profile) {
             Ok(_) => {
                 self.cancel_recording_if_needed()?;
                 self.remember_copy(previous);
@@ -275,7 +304,22 @@ impl<F: WindowFactory> Desktop<F> {
         let update_binding = patch.shortcut.is_some() || patch.shortcut_enabled.is_some();
         let mut next = self.engine.config.clone();
         next.apply_patch(patch)?;
-        self.save_with_binding(next, update_binding)?;
+        let previous = self.engine.config.tools.shortcuts;
+        let toggle = previous != next.tools.shortcuts;
+        let forget = self.engine.config.tools.history && !next.tools.history;
+        if toggle {
+            self.toggle_actions(!previous)?;
+        }
+        if let Err(error) = self.save_with_binding(next, update_binding) {
+            if toggle {
+                self.toggle_actions(previous)?;
+            }
+            return Err(error);
+        }
+        if forget {
+            self.engine.clear_history();
+            self.queue = None;
+        }
         Ok(self.engine.config.clone())
     }
 

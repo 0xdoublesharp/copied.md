@@ -1,6 +1,6 @@
 use crate::visibility::has_visible_formats;
 use crate::{ShortcutSpec, default_shortcut};
-use copied_core::CopyTarget;
+use copied_core::{CopyTarget, FormatProfile};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 use thiserror::Error;
@@ -22,6 +22,25 @@ pub enum ShortcutCopyMode {
     CopyOnly,
 }
 
+/// Optional, locally stored preferences. Clipboard content never enters config.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PasteTools {
+    pub shortcuts: bool,
+    pub history: bool,
+    pub profiles: BTreeMap<String, FormatProfile>,
+    pub app_profiles: BTreeMap<String, String>,
+}
+
+impl PasteTools {
+    pub fn profile(&self, app: Option<&str>) -> FormatProfile {
+        app.and_then(|id| self.app_profiles.get(id))
+            .and_then(|name| self.profiles.get(name))
+            .copied()
+            .unwrap_or_default()
+    }
+}
+
 /// Versioned desktop configuration (`schemaVersion: 2`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,6 +60,8 @@ pub struct ConfigV2 {
     pub auto_detect_app_format: bool,
     #[serde(default)]
     pub has_launched: bool,
+    #[serde(default)]
+    pub tools: PasteTools,
 }
 
 impl Default for ConfigV2 {
@@ -56,6 +77,7 @@ impl Default for ConfigV2 {
             pinned_formats: BTreeMap::new(),
             auto_detect_app_format: true,
             has_launched: false,
+            tools: PasteTools::default(),
         }
     }
 }
@@ -87,6 +109,8 @@ pub struct ConfigPatch {
     pub auto_detect_app_format: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub has_launched: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tools: Option<PasteTools>,
 }
 
 #[expect(
@@ -125,6 +149,7 @@ impl ConfigV2 {
         for (id, target) in patch.pinned_formats.into_iter().flatten() {
             crate::set_pinned_format(&mut updated, id, target);
         }
+        updated.tools = patch.tools.unwrap_or(updated.tools);
         updated.normalize();
         *self = updated;
         Ok(())

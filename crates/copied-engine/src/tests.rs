@@ -86,17 +86,20 @@ fn opened(outcome: &CopyOutcome) -> OpId {
 #[test]
 fn previews_are_scoped_to_the_picker_and_truncated_previews_never_replace_the_source() {
     let mut engine = engine(FakeBoard::with_text(SOURCE));
-    assert!(engine.preview(SOURCE, DEFAULT).is_none());
+    assert!(engine.prepared(OpId(1), FormatProfile::default()).is_err());
     let op_id = opened(
         &engine
             .start_copy(ShortcutCopyMode::CopyAndPick, None)
             .unwrap(),
     );
     assert!(engine.prepared_preview.is_some());
-    assert!(engine.preview("unrelated", OTHER).is_none());
+    assert!(engine.prepared(OpId(99), FormatProfile::default()).is_err());
     for target in [DEFAULT, OTHER] {
         assert_eq!(
-            engine.preview(SOURCE, target).unwrap(),
+            engine
+                .prepared(op_id, FormatProfile::default())
+                .unwrap()
+                .convert(target),
             convert_markdown(SOURCE, target, &ConversionOptions::default())
         );
     }
@@ -111,11 +114,12 @@ fn previews_are_scoped_to_the_picker_and_truncated_previews_never_replace_the_so
     assert!(engine.prepared_preview.is_none());
     assert_eq!(
         engine
-            .preview(&prefix, OTHER)
+            .prepared(op_id, FormatProfile::default())
             .unwrap()
+            .convert(OTHER)
             .representations
             .plain,
-        prefix
+        full
     );
     engine.handle_picker_choice(op_id, Some(OTHER)).unwrap();
     assert!(engine.prepared_preview.is_none());
@@ -591,4 +595,54 @@ fn reverse_conversion_honors_picker_and_clipboard_revision_guards() {
     assert!(engine.last_source().is_none());
     assert_eq!(engine.notifier.errors, [WriteError::Stale.to_string()]);
     assert_eq!(engine.notifier.copies, [] as [CopyTarget; 0]);
+}
+
+#[test]
+fn selected_source_profiles_history_and_stale_parts() {
+    let mut engine = engine(FakeBoard::with_text("elsewhere"));
+    let profile = FormatProfile {
+        dashes: true,
+        ..Default::default()
+    };
+    engine.config.tools.profiles.insert("work".into(), profile);
+    engine
+        .config
+        .tools
+        .app_profiles
+        .insert(PIN.into(), "work".into());
+    assert_eq!(
+        engine.start_from_markdown(String::new(), None),
+        Err(EngineError::Clipboard(WriteError::Empty))
+    );
+    let id = opened(
+        &engine
+            .start_from_markdown("- item".into(), Some(PIN))
+            .unwrap(),
+    );
+    assert_eq!(engine.board.read_text().unwrap().text, "elsewhere");
+    assert_eq!(
+        engine.start_from_markdown("later".into(), None),
+        Err(EngineError::Busy)
+    );
+    assert_eq!(engine.picker.opened[0].profile, profile);
+    engine.prepared(id, FormatProfile::default()).unwrap();
+    engine.handle_picker_choice(id, Some(OTHER)).unwrap();
+    assert_eq!(engine.board.read_text().unwrap().text, "- item");
+    assert_eq!(engine.recent().count(), 0);
+    engine.config.tools.history = true;
+    let mut rev = engine.board.revision().unwrap();
+    let part = convert_markdown("test", OTHER, &ConversionOptions::default());
+    for value in 0..12 {
+        rev = engine.write_part(&value.to_string(), &part, rev).unwrap();
+    }
+    engine.write_part("11", &part, rev).unwrap();
+    assert_eq!(engine.recent().count(), 10);
+    engine.history[0].when -= Duration::from_secs(3601);
+    assert_eq!(engine.recent().count(), 9);
+    engine.board.external_copy("new");
+    assert!(engine.write_part("11", &part, rev).is_err());
+    assert_eq!(engine.recent().next().unwrap().1, "11");
+    engine.clear_history();
+    assert!(engine.last_source().is_none());
+    assert_eq!(engine.recent().count(), 0);
 }

@@ -12,6 +12,7 @@ import {
   type ShortcutMode,
   visibleTargets,
 } from '../lib/ipc';
+import PasteSettings from './PasteSettings.vue';
 import { captureShortcut, formatShortcut, SHORTCUT_HINT } from '../lib/shortcut';
 
 const props = defineProps<{
@@ -282,6 +283,13 @@ onMounted(() => {
         </div>
       </fieldset>
 
+      <PasteSettings
+        v-if="panel !== 'app-pin'"
+        :disabled="busy || recording"
+        :state="state"
+        :api="api"
+        @save="(tools) => saveConfig(() => api.updateConfig({ tools }))"
+      />
       <fieldset v-if="panel !== 'app-pin'" :disabled="busy">
         <legend>Keyboard shortcut</legend>
         <template v-if="direct">

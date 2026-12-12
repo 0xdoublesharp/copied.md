@@ -88,8 +88,15 @@ async function mount(
         case 'get_desktop_state':
           response = structuredClone(state);
           break;
+        case 'preview_picker':
         case 'preview_markdown':
           response = await preview(args);
+          break;
+        case 'split_picker':
+          response = [conversion('telegram', '9. Dig'), conversion('telegram', '10. Sow')];
+          break;
+        case 'history':
+          response = [[9, '# Garden']];
           break;
         case 'update_config': {
           const { formatVisibility, ...patch } = args?.patch as ConfigPatch;
@@ -143,6 +150,7 @@ async function mount(
     root,
     calls,
     rejectCommit: () => (rejectCommit = true),
+    hide: () => events.get('desktop:closed')?.(null as never),
     async reopen(request: PickerOpenRequest) {
       state.currentPicker = request;
       events.get('picker:open')?.(request as never);
@@ -300,7 +308,7 @@ describe('format picker', () => {
     root.querySelector('.format-grid')!.dispatchEvent(new MouseEvent('mouseleave'));
     await settle();
     expect(root.querySelector('.preview-text')?.textContent).toBe('Rich preview');
-    expect(calls.filter(([command]) => command === 'preview_markdown')).toHaveLength(2);
+    expect(calls.filter(([command]) => command === 'preview_picker')).toHaveLength(2);
   });
 
   it('previews the keyboard selection after filtering while a different card is hovered', async () => {
@@ -440,17 +448,14 @@ describe('format picker', () => {
         { code: 'info', severity: 'info', message: 'Informational diagnostic' },
       ]);
     });
-    expect(calls).toContainEqual([
-      'preview_markdown',
-      { markdown, target: 'rich-text', sourceUrl: null, decorativeUnicode: false },
-    ]);
+    expect(calls).toContainEqual(['preview_picker', { opId: 1, profile: {}, target: 'rich-text' }]);
     await key('ArrowRight');
     await vi.waitFor(() =>
       expect(root.querySelector('.preview-text')?.textContent).toBe('Hello team'),
     );
     expect(calls).toContainEqual([
-      'preview_markdown',
-      { markdown, target: 'plain-text', sourceUrl: null, decorativeUnicode: false },
+      'preview_picker',
+      { opId: 1, profile: {}, target: 'plain-text' },
     ]);
     expect(root.querySelector('.metric.over-limit')?.textContent).toContain('42 / 40');
     expect(root.textContent).toContain('Table flattened');
@@ -460,7 +465,7 @@ describe('format picker', () => {
     expect(root.querySelector('.preview-text')?.textContent).toBe('Hello team');
     await reopen({ ...state.currentPicker!, opId: 2, selected: 'plain-text' });
     await vi.waitFor(() => {
-      expect(calls.filter(([command]) => command === 'preview_markdown')).toHaveLength(3);
+      expect(calls.filter(([command]) => command === 'preview_picker')).toHaveLength(3);
     });
   });
 
@@ -478,12 +483,12 @@ describe('format picker', () => {
     expect(button(next.root, 'Preview').getAttribute('aria-expanded')).toBe('false');
     await key('ArrowRight');
     await new Promise((resolve) => setTimeout(resolve, 80));
-    expect(next.calls.some(([command]) => command === 'preview_markdown')).toBe(false);
+    expect(next.calls.some(([command]) => command === 'preview_picker')).toBe(false);
     button(next.root, 'Preview').click();
     await vi.waitFor(() =>
       expect(next.calls).toContainEqual([
-        'preview_markdown',
-        { markdown: 'Hello', target: 'plain-text', sourceUrl: null, decorativeUnicode: false },
+        'preview_picker',
+        { opId: 1, profile: {}, target: 'plain-text' },
       ]),
     );
   });
@@ -680,4 +685,107 @@ describe('desktop settings', () => {
     expect(checkbox(root, 'Launch at Login').checked).toBe(true);
     expect(root.textContent).toContain('Allow copied.md to launch at login');
   });
+});
+
+describe('paste tools', () => {
+  it('rebuilds formatted clipboard HTML with no live links, scripts, source styles or spoiler text', async () => {
+    const state = fixture();
+    state.currentPicker!.sourcePreview = 'Garden';
+    const { root } = await mount(state, async () => {
+      const result = conversion('rich-text', 'Plain alternative');
+      result.representations['text/html'] =
+        '<h2 onclick="oops()">Garden</h2><ol start="9"><li>Tea</li><li><a href="https://example.com">Toast</a></li></ol><script>bad()</script><img src="https://example.org/x"><span data-spoiler="true">secret</span><tg-spoiler>hidden</tg-spoiler><pre>  code</pre>';
+      return result;
+    });
+    const rich = root.querySelector('.preview-rich')!;
+    expect(rich.querySelector('ol')?.start).toBe(9);
+    expect(rich.querySelectorAll('li')).toHaveLength(2);
+    expect(rich.querySelector('pre')?.textContent).toBe('  code');
+    expect(rich.querySelector('a,script,img,[onclick]')).toBeNull();
+    expect(rich.textContent).not.toMatch(/bad|secret|hidden/);
+    expect(rich.querySelectorAll('.preview-spoiler')).toHaveLength(2);
+    button(root, 'Text').click();
+    await settle();
+    expect(root.querySelector('.preview-text')?.textContent).toBe('Plain alternative');
+  });
+
+  it('previews and copies the chosen part without losing cleanup or interpreting input as shortcut keys', async () => {
+    const state = fixture();
+    state.currentPicker!.sourcePreview = '9. Dig\n\n10. Sow';
+    state.currentPicker!.selected = 'telegram';
+    const { root, calls } = await mount(state);
+    checkbox(root, 'Clean up').click();
+    button(root, 'Split message').click();
+    await settle();
+    const limit = root.querySelector<HTMLInputElement>('[aria-label="Character limit"]')!;
+    limit.focus();
+    await key('7');
+    limit.value = '7';
+    limit.dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(root.querySelector('.preview-text')?.textContent).toBe('9. Dig'));
+    button(root, 'Next').click();
+    await settle();
+    expect(root.querySelector('.preview-text')?.textContent).toBe('10. Sow');
+    button(root, 'Copy part 2').click();
+    await settle();
+    expect(calls.at(-1)).toEqual([
+      'copy_part',
+      { opId: 1, target: 'telegram', profile: { cleanup: true }, limit: 7, index: 1 },
+    ]);
+    expect(calls.some(([command]) => command === 'picker_choose')).toBe(false);
+  });
+
+  it('saves and applies a named profile without ignoring an edit to the automatically copied target', async () => {
+    const state = fixture();
+    state.currentPicker!.sourcePreview = '## Garden';
+    state.currentPicker!.copied = { target: 'rich-text', label: 'Rich Text' };
+    const { root, calls } = await mount(state);
+    button(root, 'Settings').click();
+    await settle();
+    const name = root.querySelector<HTMLInputElement>('[aria-label="Profile name"]')!;
+    name.value = 'Work';
+    name.dispatchEvent(new Event('input'));
+    checkbox(root, 'Plain headings').click();
+    await settle();
+    button(root, 'Save profile').click();
+    await settle();
+    expect(state.config.tools?.profiles.Work).toEqual({ plainHeadings: true });
+    const select = [...root.querySelectorAll('select')].find((el) =>
+      el.parentElement?.textContent?.includes('Style for Editor'),
+    )!;
+    select.value = 'Work';
+    select.dispatchEvent(new Event('change'));
+    await settle();
+    expect(state.config.tools?.appProfiles[editor.id]).toBe('Work');
+    button(root, 'Back to Picker').click();
+    await settle();
+    button(root, 'Copy Rich Text').click();
+    expect(calls.at(-1)).toEqual([
+      'picker_choose',
+      { opId: 1, target: 'rich-text', profile: { plainHeadings: true } },
+    ]);
+  });
+});
+
+it('searches local history only on request and removes visible source content on hide', async () => {
+  const state = fixture();
+  state.config.tools = { history: true, shortcuts: false, profiles: {}, appProfiles: {} };
+  const { root, hide, calls } = await mount(state);
+  button(root, 'Settings').click();
+  await settle();
+  expect(calls.some(([cmd]) => cmd === 'history')).toBe(false);
+  const input = root.querySelector<HTMLInputElement>('[aria-label="Search recent copies"]')!;
+  const details = input.closest('details')!;
+  details.open = true;
+  details.dispatchEvent(new Event('toggle'));
+  input.value = 'garden';
+  input.dispatchEvent(new Event('input'));
+  await vi.waitFor(() => expect(root.textContent).toContain('# Garden'));
+  expect(calls.at(-1)).toEqual(['history', { query: 'garden' }]);
+  button(root, '# Garden').click();
+  await settle();
+  expect(calls.at(-1)).toEqual(['use_history', { id: 9 }]);
+  hide();
+  await settle();
+  expect(root.textContent).not.toContain('Garden');
 });

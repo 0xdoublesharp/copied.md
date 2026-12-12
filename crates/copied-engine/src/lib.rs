@@ -1,10 +1,14 @@
-use copied_clipboard::{Board, Revision, WriteError};
+use copied_clipboard::{Board, ClipboardSnapshot, Revision, WriteError};
 use copied_config::{ConfigV2, ShortcutCopyMode, resolve_shortcut_target, visible_formats};
 use copied_core::{
     ClipboardPayload, ConversionOptions, CopyTarget, CopyTargetDefinition, DiagnosticSeverity,
-    MarkdownConversion, PreparedMarkdown, convert_markdown, html_to_markdown,
+    FormatProfile, MarkdownConversion, PreparedMarkdown, convert_markdown, html_to_markdown,
 };
 use serde::{Deserialize, Serialize};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 use thiserror::Error;
 
 mod shortcut;
@@ -38,6 +42,8 @@ pub struct PickerOpenRequest {
     pub suggested: Option<CopyTarget>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_preview: Option<String>,
+    #[serde(default)]
+    pub profile: FormatProfile,
 }
 
 /// Picker window controller (never called in `ShortcutCopyMode::CopyOnly`).
@@ -95,6 +101,13 @@ pub type Converter = fn(&str, CopyTarget, &ConversionOptions) -> MarkdownConvers
 
 const SOURCE_PREVIEW_BYTES: usize = 2_000;
 
+#[derive(Debug)]
+struct HistoryItem {
+    id: u64,
+    when: Instant,
+    source: String,
+}
+
 /// Single-flight clipboard operations backed by a revision-checked board.
 #[derive(Debug)]
 pub struct CopyEngine<B: Board, P: PickerHost, N: Notifier> {
@@ -105,8 +118,12 @@ pub struct CopyEngine<B: Board, P: PickerHost, N: Notifier> {
     pub next_op_id: u64,
     pub active: Option<ActiveSession>,
     last_source: Option<RecentSource>,
+    history: Vec<HistoryItem>,
+    history_id: u64,
     converter: Option<Converter>,
-    prepared_preview: Option<PreparedMarkdown>,
+    prepared_preview: Option<Arc<PreparedMarkdown>>,
+    original_profile: FormatProfile,
+    preview_profile: FormatProfile,
 }
 
 impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
@@ -119,8 +136,12 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
             next_op_id: 1,
             active: None,
             last_source: None,
+            history: Vec::new(),
+            history_id: 0,
             converter: None,
             prepared_preview: None,
+            original_profile: FormatProfile::default(),
+            preview_profile: FormatProfile::default(),
         }
     }
 
@@ -142,17 +163,47 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
         self.last_source.as_ref()
     }
 
-    /// Reuse only the current picker's bounded source preview. Other panels
-    /// and requests for arbitrary Markdown use the one-shot converter.
-    pub fn preview(&mut self, markdown: &str, target: CopyTarget) -> Option<MarkdownConversion> {
-        let source = &self.active.as_ref()?.original_markdown;
-        if markdown != &source[..source.floor_char_boundary(SOURCE_PREVIEW_BYTES)] {
-            return None;
+    /// Render the entire captured source, even when the picker has only an excerpt.
+    pub fn prepared(
+        &mut self,
+        id: OpId,
+        profile: FormatProfile,
+    ) -> Result<Arc<PreparedMarkdown>, EngineError> {
+        let session = self
+            .active
+            .as_ref()
+            .filter(|s| s.op_id == id)
+            .ok_or(EngineError::StaleOpId)?;
+        if self.preview_profile != profile {
+            self.prepared_preview = None;
+            self.preview_profile = profile;
         }
-        let prepared = self
-            .prepared_preview
-            .get_or_insert_with(|| PreparedMarkdown::new(markdown, ConversionOptions::default()));
-        Some(prepared.convert(target))
+        Ok(Arc::clone(self.prepared_preview.get_or_insert_with(|| {
+            Arc::new(PreparedMarkdown::with_profile(
+                &session.original_markdown,
+                ConversionOptions::default(),
+                profile,
+            ))
+        })))
+    }
+
+    pub fn start_from_markdown(
+        &mut self,
+        text: String,
+        app_id: Option<&str>,
+    ) -> Result<CopyOutcome, EngineError> {
+        if self.is_busy() {
+            return Err(EngineError::Busy);
+        }
+        if text.trim().is_empty() {
+            return Err(WriteError::Empty.into());
+        }
+        let revision = self.board.revision()?;
+        self.start_snapshot(
+            ClipboardSnapshot { text, revision },
+            ShortcutCopyMode::Picker,
+            app_id,
+        )
     }
 
     pub fn start_copy(
@@ -180,7 +231,19 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
                 }
             })
             .inspect_err(|error| self.notifier.error(&error.to_string()))?;
+        self.start_snapshot(snapshot, mode, app_id)
+    }
+
+    fn start_snapshot(
+        &mut self,
+        snapshot: ClipboardSnapshot,
+        mode: ShortcutCopyMode,
+        app_id: Option<&str>,
+    ) -> Result<CopyOutcome, EngineError> {
         let resolved = resolve_shortcut_target(&self.config, app_id);
+        let profile = self.config.tools.profile(app_id);
+        self.original_profile = profile;
+        self.preview_profile = profile;
         let target = resolved.target;
         if mode == ShortcutCopyMode::CopyOnly {
             let (copied, _) = self.copy(
@@ -196,17 +259,21 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
 
         let op_id = OpId(self.next_op_id);
         let next_op_id = op_id.0.checked_add(1).ok_or(EngineError::OpIdExhausted)?;
-        let prepared = (mode == ShortcutCopyMode::CopyAndPick
-            && self.converter.is_none()
-            && snapshot.text.len() <= SOURCE_PREVIEW_BYTES)
-            .then(|| PreparedMarkdown::new(&snapshot.text, ConversionOptions::default()));
+        let prepared =
+            (mode == ShortcutCopyMode::CopyAndPick && self.converter.is_none()).then(|| {
+                Arc::new(PreparedMarkdown::with_profile(
+                    &snapshot.text,
+                    ConversionOptions::default(),
+                    profile,
+                ))
+            });
         let (copied, suggested, expected_revision) = if mode == ShortcutCopyMode::CopyAndPick {
             let (summary, revision) = self.copy(
                 &snapshot.text,
                 target,
                 snapshot.revision,
                 !resolved.from_pin,
-                prepared.as_ref(),
+                prepared.as_deref(),
             )?;
             (Some(summary), None, revision)
         } else {
@@ -234,6 +301,7 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
             copied,
             suggested,
             source_preview,
+            profile,
         });
         Ok(CopyOutcome::PickerOpened(op_id))
     }
@@ -243,16 +311,29 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
         op_id: OpId,
         choice: Option<CopyTarget>,
     ) -> Result<CopyOutcome, EngineError> {
+        self.choose_profile(op_id, choice, self.original_profile)
+    }
+
+    pub fn choose_profile(
+        &mut self,
+        op_id: OpId,
+        choice: Option<CopyTarget>,
+        profile: FormatProfile,
+    ) -> Result<CopyOutcome, EngineError> {
         let (session, prepared) = self.close_picker(op_id)?;
-        let Some(target) = choice.filter(|&target| Some(target) != session.auto_copied) else {
+        let Some(target) = choice.filter(|&target| {
+            Some(target) != session.auto_copied || profile != self.original_profile
+        }) else {
             return Ok(CopyOutcome::Unchanged);
         };
+        let prepared = prepared.filter(|_| self.preview_profile == profile);
+        self.original_profile = profile;
         let (copied, _) = self.copy(
             &session.original_markdown,
             target,
             session.expected_revision,
             true,
-            prepared.as_ref(),
+            prepared.as_deref(),
         )?;
         self.present_warning(&copied);
         Ok(CopyOutcome::Copied(copied))
@@ -292,17 +373,13 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
     fn close_picker(
         &mut self,
         op_id: OpId,
-    ) -> Result<(ActiveSession, Option<PreparedMarkdown>), EngineError> {
+    ) -> Result<(ActiveSession, Option<Arc<PreparedMarkdown>>), EngineError> {
         let session = self
             .active
             .take_if(|session| session.op_id == op_id)
             .ok_or(EngineError::StaleOpId)?;
         self.picker.close(op_id);
-        // A truncated preview must never become the full clipboard payload.
-        let prepared = self
-            .prepared_preview
-            .take()
-            .filter(|_| session.original_markdown.len() <= SOURCE_PREVIEW_BYTES);
+        let prepared = self.prepared_preview.take();
         Ok((session, prepared))
     }
 
@@ -316,6 +393,14 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
     ) -> Result<(CopiedSummary, Revision), EngineError> {
         let conversion = match (self.converter, prepared) {
             (None, Some(document)) => document.convert(target),
+            (None, None) if self.original_profile != FormatProfile::default() => {
+                PreparedMarkdown::with_profile(
+                    original,
+                    ConversionOptions::default(),
+                    self.original_profile,
+                )
+                .convert(target)
+            }
             (converter, _) => converter.unwrap_or(convert_markdown)(
                 original,
                 target,
@@ -344,6 +429,31 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
         Ok((summary, revision))
     }
 
+    /// A split part belongs to the original source, just like any other conversion.
+    pub fn write_part(
+        &mut self,
+        original: &str,
+        part: &MarkdownConversion,
+        expected: Revision,
+    ) -> Result<Revision, EngineError> {
+        self.write(original, part.target, &part.representations, expected)
+    }
+
+    pub fn clear_history(&mut self) {
+        self.history.clear();
+        self.last_source = None;
+    }
+
+    pub fn recent(&mut self) -> impl Iterator<Item = (u64, &str)> {
+        self.history.retain(|item| {
+            self.config.tools.history && item.when.elapsed() < Duration::from_secs(3600)
+        });
+        self.history
+            .iter()
+            .rev()
+            .map(|item| (item.id, item.source.as_str()))
+    }
+
     fn write(
         &mut self,
         original: &str,
@@ -355,6 +465,18 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
             .board
             .write(payload, Some(expected_revision))
             .inspect_err(|error| self.notifier.error(&error.to_string()))?;
+        if self.config.tools.history && original.len() <= copied_core::limits::MAX_INPUT_BYTES {
+            self.history.retain(|item| item.source != original);
+            if self.history.len() == 10 {
+                self.history.remove(0);
+            }
+            self.history_id = self.history_id.wrapping_add(1);
+            self.history.push(HistoryItem {
+                id: self.history_id,
+                when: Instant::now(),
+                source: original.to_owned(),
+            });
+        }
         self.last_source = Some(RecentSource {
             markdown: original.to_owned(),
             written_revision: written.revision,

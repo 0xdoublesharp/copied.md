@@ -771,3 +771,120 @@ select {
     height: 21px;
   }
 }
+
+.preview-tools,
+.preview-tools label,
+.split-controls,
+.split-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.preview-tools {
+  gap: 12px;
+}
+.preview-tools select,
+.split-controls select {
+  max-width: 125px;
+}
+.preview-switch,
+.tool-settings summary,
+.preview-link {
+  color: var(--accent);
+  font-weight: 600;
+}
+.preview-switch {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.preview-link {
+  text-decoration: underline;
+}
+.preview-rich {
+  white-space: normal;
+}
+.preview-rich :is(ul, ol) {
+  padding-inline-start: 1.5em;
+}
+.preview-rich ul {
+  list-style: disc;
+}
+.preview-rich ol {
+  list-style: decimal;
+}
+.preview-rich :is(p, ol, ul, pre, table, blockquote) + * {
+  margin-block-start: 0.6em;
+}
+.preview-rich li > :is(ol, ul) {
+  margin: 0;
+}
+.preview-rich :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 680;
+  line-height: 1.5;
+}
+.preview-rich :is(h1, h2) {
+  font-size: 1.12em;
+}
+.preview-rich pre,
+.preview-rich code {
+  white-space: pre-wrap;
+  background: var(--card);
+  border-radius: 3px;
+}
+.preview-rich :is(th, td) {
+  border: 1px solid var(--line);
+  padding: 2px 6px;
+}
+.preview-rich blockquote {
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: 8px;
+}
+.preview-spoiler {
+  color: var(--muted);
+  background: var(--line);
+}
+.split-controls {
+  padding: 5px 9px;
+  flex-wrap: wrap;
+}
+.split-controls input {
+  width: 72px;
+}
+.split-controls :is(input, select),
+.tool-settings input:not([type='checkbox']),
+.preview-tools select {
+  padding: 3px 5px;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.split-output .preview-text {
+  max-height: 38dvh;
+}
+.split-note {
+  padding: 6px 9px;
+  font-size: 11px;
+}
+.tool-settings > * + * {
+  margin-top: 8px;
+}
+.tool-settings summary {
+  cursor: pointer;
+}
+.tool-settings .format-toggles {
+  grid-template-columns: 1fr 1fr;
+}
+.recent-copy {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.recent-copy:hover {
+  color: var(--accent);
+}

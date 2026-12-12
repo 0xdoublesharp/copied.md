@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import RichPreview from './RichPreview';
+import { computed, ref, watch } from 'vue';
 import type { CopyTarget, MarkdownConversion } from '../lib/ipc';
 import { formatDiagnostic } from '../lib/diagnostics';
 
@@ -9,6 +10,25 @@ const props = defineProps<{
   failed: boolean;
 }>();
 
+const showText = ref(false);
+watch(
+  () => props.result?.target,
+  () => {
+    showText.value = false;
+  },
+);
+const rich = computed(() => {
+  const payload = props.result?.representations;
+  const html = payload?.['text/html'] ?? payload?.['text/signal'];
+  return html && html.length <= 128_000 ? html : undefined;
+});
+const text = computed(() => {
+  const plain = props.result?.representations['text/plain'] ?? '';
+  if (props.result?.target === 'discord' || props.result?.target === 'telegram')
+    return plain.replace(/\|\|[\s\S]*?(?:\|\||$)/g, '[spoiler]');
+  if (props.result?.target === 'reddit') return plain.replace(/>![\s\S]*?(?:!<|$)/g, '[spoiler]');
+  return plain;
+});
 const markupTargets = new Set<CopyTarget>([
   'discord',
   'telegram',
@@ -20,7 +40,11 @@ const markupTargets = new Set<CopyTarget>([
 ]);
 const warnings = computed(() =>
   props.result?.diagnostics
-    .filter((diagnostic) => diagnostic.severity === 'warning')
+    .filter(
+      (diagnostic) =>
+        diagnostic.severity === 'warning' ||
+        ['spoiler-omitted', 'formatting-omitted'].includes(diagnostic.code),
+    )
     .map((diagnostic) => formatDiagnostic(diagnostic.message, diagnostic.code)),
 );
 const characterCount = computed(() => {
@@ -61,15 +85,24 @@ const overLimit = computed(() => {
           </svg>
           <span class="preview-note-text">{{ warning.label }}</span>
         </span>
+        <button v-if="rich" class="preview-switch" type="button" @click="showText = !showText">
+          {{ showText ? 'Formatted' : 'Text' }}
+        </button>
       </template>
     </div>
+    <RichPreview
+      v-if="rich && !showText"
+      :html="rich"
+      tabindex="0"
+      :aria-label="label + ' formatted preview'"
+    />
     <pre
-      v-if="result"
+      v-else-if="result"
       class="preview-text"
       :class="{ 'preview-markup': markupTargets.has(result.target) }"
       tabindex="0"
       :aria-label="`${label} preview`"
-      >{{ result.representations['text/plain'] }}</pre>
+      >{{ text }}</pre>
     <p v-else class="preview-placeholder" role="status">
       {{ failed ? 'Preview unavailable.' : 'Preparing preview…' }}
     </p>

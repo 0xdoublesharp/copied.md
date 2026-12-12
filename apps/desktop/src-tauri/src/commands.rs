@@ -1,8 +1,11 @@
 use copied_config::{ConfigPatch, ConfigV2, ShortcutSpec};
-use copied_core::{ConversionOptions, CopyTarget, MarkdownConversion, convert_markdown};
+use copied_core::{
+    ConversionOptions, CopyTarget, FormatProfile, MarkdownConversion, convert_markdown,
+};
 use copied_engine::OpId;
 use copied_platform::LoginItemStatus;
-use tauri::{AppHandle, Manager, Runtime};
+use std::sync::Arc;
+use tauri::{AppHandle, Manager};
 
 use crate::{
     DesktopError,
@@ -38,8 +41,13 @@ pub(crate) async fn picker_choose(
     app: AppHandle,
     op_id: u64,
     target: Option<CopyTarget>,
+    profile: Option<FormatProfile>,
 ) -> Result<(), String> {
-    on_main(app, move |desktop| desktop.choose(OpId(op_id), target)).await
+    on_main(app, move |desktop| match profile {
+        Some(style) => desktop.choose_profile(OpId(op_id), target, style),
+        None => desktop.choose(OpId(op_id), target),
+    })
+    .await
 }
 
 #[tauri::command]
@@ -118,22 +126,12 @@ pub(crate) async fn toggle_login_item(
 }
 
 #[tauri::command]
-pub(crate) fn preview_markdown<R: Runtime>(
-    app: AppHandle<R>,
+pub(crate) fn preview_markdown(
     markdown: String,
     target: CopyTarget,
     source_url: Option<String>,
     decorative_unicode: bool,
 ) -> MarkdownConversion {
-    // Preview reads must not refresh the tray or block a clipboard write.
-    if source_url.is_none()
-        && !decorative_unicode
-        && let Some(runtime) = app.try_state::<crate::DesktopRuntime>()
-        && let Ok(mut desktop) = runtime.desktop.try_lock()
-        && let Some(result) = desktop.engine.preview(&markdown, target)
-    {
-        return result;
-    }
     convert_markdown(
         &markdown,
         target,
@@ -142,4 +140,147 @@ pub(crate) fn preview_markdown<R: Runtime>(
             decorative_unicode,
         },
     )
+}
+
+// Keep source data and trusted clipboard payloads on the native side. The
+// webview supplies a session and choices, never HTML to write to the board.
+fn prepared(
+    app: &AppHandle,
+    op_id: u64,
+    profile: FormatProfile,
+) -> Result<std::sync::Arc<copied_core::PreparedMarkdown>, String> {
+    let runtime = app.state::<crate::DesktopRuntime>();
+    let mut desktop = runtime
+        .desktop
+        .lock()
+        .map_err(|_| DesktopError::Unavailable.to_string())?;
+    desktop
+        .prepared(OpId(op_id), profile)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub(crate) async fn preview_picker(
+    app: AppHandle,
+    op_id: u64,
+    target: CopyTarget,
+    profile: FormatProfile,
+) -> Result<MarkdownConversion, String> {
+    tauri::async_runtime::spawn_blocking(
+        move || Ok(prepared(&app, op_id, profile)?.convert(target)),
+    )
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// One complete split per open picker. Reuse the native representations when
+// the user copies a previewed part. Late replies cannot write to another session.
+#[derive(Clone)]
+pub(crate) struct SplitPreview {
+    key: (OpId, CopyTarget, FormatProfile, usize),
+    parts: Arc<Vec<MarkdownConversion>>,
+}
+
+impl serde::Serialize for SplitPreview {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.parts.as_ref().serialize(serializer)
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn split_picker(
+    app: AppHandle,
+    op_id: u64,
+    target: CopyTarget,
+    profile: FormatProfile,
+    limit: usize,
+) -> Result<SplitPreview, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let key = (OpId(op_id), target, profile, limit);
+        let runtime = app.state::<crate::DesktopRuntime>();
+        let lock = || {
+            runtime
+                .desktop
+                .lock()
+                .map_err(|_| DesktopError::Unavailable.to_string())
+        };
+        let document = {
+            let mut desktop = lock()?;
+            if let Some(batch) = &desktop.split_preview
+                && batch.key == key
+            {
+                return Ok(batch.clone());
+            }
+            desktop
+                .prepared(key.0, profile)
+                .map_err(|e| e.to_string())?
+        };
+        let parts = Arc::new(document.split(target, limit).map_err(|e| e.to_string())?);
+        let mut desktop = lock()?;
+        if desktop.engine.active.as_ref().map(|s| s.op_id) != Some(key.0) {
+            return Err(copied_engine::EngineError::StaleOpId.to_string());
+        }
+        let preview = SplitPreview { key, parts };
+        desktop.split_preview = Some(preview.clone());
+        Ok(preview)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn copy_part(
+    app: AppHandle,
+    op_id: u64,
+    target: CopyTarget,
+    profile: FormatProfile,
+    limit: usize,
+    index: usize,
+) -> Result<(), String> {
+    let batch = split_picker(app.clone(), op_id, target, profile, limit).await?;
+    on_main(app, move |desktop| {
+        desktop.split_preview = None;
+        desktop.copy_parts(OpId(op_id), Arc::unwrap_or_clone(batch.parts), index)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn history(app: AppHandle, query: String) -> Result<Vec<(u64, String)>, String> {
+    let query = query.to_lowercase();
+    on_main(app, move |desktop| {
+        Ok(desktop
+            .engine
+            .recent()
+            .filter(|(_, text)| query.is_empty() || text.to_lowercase().contains(&query))
+            .map(|(id, text)| {
+                let snippet: String = text.chars().take(100).collect();
+                let label = if snippet.contains("||")
+                    || snippet.contains(">!")
+                    || snippet.to_ascii_lowercase().contains("data-spoiler")
+                {
+                    "Message with a spoiler".into()
+                } else {
+                    snippet
+                };
+                (id, label)
+            })
+            .collect())
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn clear_history(app: AppHandle) -> Result<(), String> {
+    on_main(app, |desktop| {
+        desktop.engine.clear_history();
+        desktop.queue = None;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn use_history(app: AppHandle, id: u64) -> Result<(), String> {
+    on_main(app, move |desktop| desktop.recent_source(id)).await
 }

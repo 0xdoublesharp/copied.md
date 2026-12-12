@@ -5,6 +5,10 @@ import { formatIcons } from '@0xdoublesharp/copied-md-shared-icons';
 import PreviewOutput from './PreviewOutput.vue';
 import type {
   Columns,
+  FormatProfile,
+  MarkdownConversion,
+  SplitRequest,
+  PasteTools,
   ConfigV2,
   CopyTarget,
   DesktopApi,
@@ -24,10 +28,12 @@ const props = defineProps<{
   pinnedFormats: ConfigV2['pinnedFormats'];
   autoDetectAppFormat: boolean;
   busy?: boolean;
+  tools?: PasteTools;
 }>();
 
 const emit = defineEmits<{
-  choose: [target: CopyTarget | null];
+  choose: [target: CopyTarget | null, profile?: FormatProfile];
+  copyPart: [request: SplitRequest, index: number];
   dismiss: [];
   settings: [];
 }>();
@@ -37,7 +43,32 @@ const filterInput = ref<HTMLInputElement>();
 const query = ref('');
 const selected = ref<CopyTarget>();
 const hovered = ref<CopyTarget>();
-const copied = computed(() => props.request.copied);
+const profileName = ref('');
+const cleanup = ref(false);
+const originalStyle = computed(() => props.request.profile ?? {});
+const chosenStyle = computed(() => {
+  if (profileName.value === 'default') return {};
+  if (profileName.value) return props.tools?.profiles[profileName.value] ?? originalStyle.value;
+  const active = props.activeApp && props.tools?.appProfiles[props.activeApp.id];
+  if (active && props.tools?.profiles[active]) return props.tools.profiles[active];
+  return props.tools ? {} : originalStyle.value;
+});
+const style = computed<FormatProfile>(() =>
+  cleanup.value ? { ...chosenStyle.value, cleanup: true } : chosenStyle.value,
+);
+const custom = computed(() =>
+  (Object.keys({ ...originalStyle.value, ...style.value }) as (keyof FormatProfile)[]).some(
+    (key) => !!style.value[key] !== !!originalStyle.value[key],
+  ),
+);
+const copied = computed(() => (custom.value ? undefined : props.request.copied));
+const splitting = ref(false);
+const limit = ref(2000);
+const parts = ref<MarkdownConversion[]>([]);
+const partIndex = ref(0);
+const splitError = ref('');
+const preparing = ref(false);
+let splitGeneration = 0;
 const aliases: Partial<Record<CopyTarget, string[]>> = {
   sms: ['msg', 'imessage'],
   whatsapp: ['wa'],
@@ -114,9 +145,55 @@ try {
 const { result: preview, failed: previewFailed } = useMarkdownPreview(
   props.api,
   () => props.request.sourcePreview,
-  () => (previewExpanded.value ? previewTarget.value?.id : undefined),
+  () => (previewExpanded.value && !splitting.value ? previewTarget.value?.id : undefined),
   () => props.request.opId,
+  () => style.value,
 );
+const splitRequest = computed<SplitRequest | undefined>(() => {
+  const target = selectedTarget.value?.id;
+  if (!target || !splitting.value) return undefined;
+  return { opId: props.request.opId, target, profile: style.value, limit: limit.value };
+});
+function defaultLimit(target?: CopyTarget) {
+  return target === 'twitter' ? 280 : target === 'telegram' ? 4096 : 2000;
+}
+watch(selected, (target, previous) => {
+  if (splitting.value && limit.value === defaultLimit(previous)) limit.value = defaultLimit(target);
+});
+function toggleSplit() {
+  hovered.value = undefined;
+  previewExpanded.value = true;
+  splitting.value = !splitting.value;
+  if (splitting.value) limit.value = defaultLimit(selected.value);
+  else focusSelection();
+}
+watch(splitRequest, (request, _, onCleanup) => {
+  const generation = ++splitGeneration;
+  parts.value = [];
+  partIndex.value = 0;
+  splitError.value = '';
+  preparing.value = false;
+  if (!request) return;
+  if (!Number.isSafeInteger(request.limit) || request.limit < 1) {
+    splitError.value = 'Enter a positive whole number.';
+    return;
+  }
+  preparing.value = true;
+  const timer = window.setTimeout(async () => {
+    try {
+      const messages = await props.api.split(request);
+      if (generation === splitGeneration) parts.value = messages;
+    } catch (error) {
+      if (generation === splitGeneration) splitError.value = String(error);
+    } finally {
+      if (generation === splitGeneration) preparing.value = false;
+    }
+  }, 120);
+  onCleanup(() => {
+    ++splitGeneration;
+    window.clearTimeout(timer);
+  });
+});
 const copiedNotice = computed(() => {
   if (!copied.value?.warning) return null;
   const formatted = formatDiagnostic(copied.value.warning);
@@ -156,14 +233,28 @@ function resetFilter() {
   focusSelection();
 }
 
-watch(() => props.request.opId, resetFilter, { immediate: true });
+watch(
+  () => props.request.opId,
+  () => {
+    profileName.value = '';
+    cleanup.value = false;
+    splitting.value = false;
+    resetFilter();
+  },
+  { immediate: true },
+);
 watch(filteredTargets, (targets) => {
   hovered.value = undefined;
   if (!targets.some((target) => target.id === selected.value)) selected.value = targets[0]?.id;
 });
 
 function chooseCard(target: CopyTarget) {
-  if (!props.busy) emit('choose', copied.value?.target === target ? null : target);
+  if (!props.busy && !splitting.value)
+    emit(
+      'choose',
+      copied.value?.target === target ? null : target,
+      custom.value ? style.value : undefined,
+    );
 }
 
 function chooseSelected() {
@@ -172,6 +263,19 @@ function chooseSelected() {
 
 function handleKey(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.isComposing) return;
+  if (splitting.value) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      toggleSplit();
+    }
+    return;
+  }
+  if (
+    event.target instanceof HTMLElement &&
+    event.target.closest('.preview-tools') &&
+    event.key !== 'Escape'
+  )
+    return;
   const modified = event.ctrlKey || event.metaKey;
   const card = /^[1-9]$/.test(event.key) ? filteredTargets.value[Number(event.key) - 1] : undefined;
   if (card && !event.shiftKey && (modified || !query.value)) {
@@ -268,7 +372,7 @@ function handleKey(event: KeyboardEvent) {
       </button>
     </header>
 
-    <div class="format-filter">
+    <div v-show="!splitting" class="format-filter">
       <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
         <circle cx="8.5" cy="8.5" r="4.5" stroke="currentColor" stroke-width="1.6" />
         <path d="m12 12 3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
@@ -288,6 +392,7 @@ function handleKey(event: KeyboardEvent) {
 
     <div
       v-if="filteredTargets.length"
+      v-show="!splitting"
       ref="grid"
       class="format-grid"
       role="group"
@@ -364,20 +469,87 @@ function handleKey(event: KeyboardEvent) {
           </svg>
           Preview
         </button>
-        <span class="preview-hint" aria-hidden="true">Hover to preview · Click to copy</span>
+        <div class="preview-tools">
+          <select
+            v-if="tools && Object.keys(tools.profiles).length"
+            v-model="profileName"
+            aria-label="Formatting profile"
+          >
+            <option value="">Current style</option>
+            <option value="default">Original formatting</option>
+            <option v-for="(_, name) in tools.profiles" :key="name" :value="name">
+              {{ name }}
+            </option>
+          </select>
+          <label v-if="!chosenStyle.cleanup"
+            ><input v-model="cleanup" type="checkbox" /> Clean up</label
+          >
+          <button
+            type="button"
+            class="preview-switch"
+            :aria-pressed="splitting"
+            @click="toggleSplit"
+          >
+            {{ splitting ? 'Back to formats' : 'Split message' }}
+          </button>
+        </div>
       </div>
+      <div v-if="splitting" class="split-controls">
+        <select v-model="selected" aria-label="Split format">
+          <option v-for="target in filteredTargets" :key="target.id" :value="target.id">
+            {{ target.label }}
+          </option>
+        </select>
+        <label
+          >Limit
+          <input v-model.number="limit" type="number" min="1" step="1" aria-label="Character limit"
+        /></label>
+        <span>{{ selected === 'twitter' ? 'weighted characters' : 'characters' }}</span>
+        <template v-if="parts.length">
+          <button class="button" type="button" :disabled="!partIndex" @click="partIndex--">
+            Previous
+          </button>
+          <span aria-live="polite">{{ partIndex + 1 }} of {{ parts.length }}</span>
+          <button
+            class="button"
+            type="button"
+            :disabled="partIndex + 1 === parts.length"
+            @click="partIndex++"
+          >
+            Next
+          </button>
+        </template>
+      </div>
+      <p v-if="splitError" role="alert" class="split-note warning">{{ splitError }}</p>
       <PreviewOutput
+        v-else
         v-show="previewExpanded"
         id="picker-preview-output"
+        :key="partIndex"
+        :class="{ 'split-output': splitting }"
         :label="previewTarget.label"
-        :result="preview"
-        :failed="previewFailed"
+        :result="splitting ? parts[partIndex] : preview"
+        :failed="!splitting && previewFailed"
       />
+      <p v-if="splitting && parts.length > 1" class="split-note">
+        Paste this part, then choose Copy Next Part from the tray. Copying something else stops the
+        sequence.
+      </p>
     </div>
 
     <footer class="panel-footer">
       <button type="button" class="button" :disabled="busy" @click="emit('dismiss')">Cancel</button>
       <button
+        v-if="splitRequest"
+        class="button primary"
+        type="button"
+        :disabled="busy || preparing || !parts.length"
+        @click="emit('copyPart', splitRequest, partIndex)"
+      >
+        Copy part {{ partIndex + 1 }}
+      </button>
+      <button
+        v-else
         type="button"
         class="button primary"
         :disabled="busy || !selectedTarget"

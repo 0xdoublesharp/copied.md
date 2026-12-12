@@ -22,6 +22,8 @@ Check [GitHub Releases](https://github.com/0xdoublesharp/copied.md/releases) for
 
 By default, the shortcut copies immediately and opens the picker so you can choose a different format. When copied.md can identify the focused app, it can use that app’s format automatically. Set a per-app override in Settings. If you switch apps and use the shortcut again before copying anything else, copied.md reuses your original Markdown.
 
+Use [Paste tools](apps/desktop/README.md#paste-tools) to split long messages, reopen your last source, save formatting profiles or enable extra shortcuts. On macOS, Smart Paste and Copy Selection As… work with accessible text fields.
+
 To go the other way, copy formatted content and choose **Copy Rich Text as Markdown** from the tray menu. The command reads HTML from the clipboard and writes GitHub Flavored Markdown.
 
 <p align="center">
@@ -57,6 +59,7 @@ cargo install --path crates/copied-cli --locked
 copied-md targets
 copied-md convert --to rich-text --json < notes.md
 copied-md convert --to telegram < update.md
+copied-md convert --to telegram --split 2000 --json < update.md
 copied-md convert --to slack-api --file notes.md
 copied-md copy --to slack --clipboard
 copied-md copy --clipboard --pick
