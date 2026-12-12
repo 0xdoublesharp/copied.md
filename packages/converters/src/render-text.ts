@@ -1,4 +1,4 @@
-import type { Parent, PhrasingContent, Root, RootContent } from 'mdast';
+import type { ListItem, Parent, PhrasingContent, Root, RootContent } from 'mdast';
 import { SKIP, visit } from 'unist-util-visit';
 import { tableAsText } from './clipboard-tables';
 import { footnoteNumbers, htmlText } from './document';
@@ -197,11 +197,22 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
       .join('');
   }
 
-  function blocks(nodes: RootContent[], separator = '\n\n'): string {
-    return nodes
-      .map(block)
-      .filter((value) => value !== '')
-      .join(separator);
+  function blocks(nodes: RootContent[], item?: ListItem): string {
+    let text = '';
+    let previous: RootContent | undefined;
+    for (const node of nodes) {
+      const value = block(node);
+      if (!value) continue;
+      if (previous) {
+        const tight =
+          item &&
+          (!item.spread || (telegram && previous.type === 'paragraph' && node.type === 'list'));
+        text += tight ? '\n' : '\n\n';
+      }
+      text += value;
+      previous = node;
+    }
+    return text;
   }
 
   function block(node: RootContent): string {
@@ -237,9 +248,7 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
             const bullet = whatsapp ? '- ' : '• ';
             const marker = node.ordered ? (node.start ?? 1) + index + '. ' : bullet;
             const task = item.checked == null ? '' : item.checked ? '[x] ' : '[ ] ';
-            const [first, ...lines] = blocks(item.children, item.spread ? '\n\n' : '\n').split(
-              '\n',
-            );
+            const [first, ...lines] = blocks(item.children, item).split('\n');
             const indent = (telegram === 'html' ? '&nbsp;' : ' ').repeat(marker.length);
             return (
               escape(marker) +
@@ -304,7 +313,7 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
     .replaceAll('\n', '\\par\n')
     .replaceAll('\t', '\\tab ');
   return (
-    '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss Helvetica;}{\\f1\\fmodern Courier;}}\\uc1\\f0 ' +
+    '{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss Helvetica;}{\\f1\\fmodern Courier;}}\\uc1\\pard\\sb0\\sa0\\f0 ' +
     rtfText +
     '}'
   );

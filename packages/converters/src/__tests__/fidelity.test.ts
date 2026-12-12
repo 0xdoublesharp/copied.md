@@ -43,6 +43,7 @@ describe('Markdown fidelity', () => {
     ].join('\n');
     const { representations } = convertMarkdown(report, 'telegram');
     expect(representations['text/rtf']).toMatch(/\{\\rtf1/);
+    expect(representations['text/rtf']).toContain('\\pard\\sb0\\sa0');
     expect(representations['text/rtf']).toContain('{\\b Shipped.}');
     expect(representations['text/rtf']).toContain('HYPERLINK "https://example.com/releases/1"');
     expect(representations['text/rtf']).toContain('{\\fldrslt the rollout}');
@@ -172,6 +173,21 @@ describe('Markdown fidelity', () => {
     );
     expect(representations['text/html']).toBe(
       '<strong>Portfolio</strong><br><br>• [x] First<br><br>&nbsp;&nbsp;Detail<br>• [ ] Next<br><br><strong>Notes</strong><br><br>End',
+    );
+  });
+
+  it('keeps nested Telegram bullets together even in loose lists', () => {
+    const tight = '- Water\n- [x] Prune\n  - Roses\n  - Herbs\n\n## Plan';
+    const loose = '- Water\n\n- [x] Prune\n\n  - Roses\n\n  - Herbs\n\n## Plan';
+    const expected = convertMarkdown(tight, 'telegram').representations;
+    expect(expected['text/plain']).toBe('• Water\n• [x] Prune\n  • Roses\n  • Herbs\n\nPlan');
+    expect(convertMarkdown(loose, 'telegram').representations).toEqual(expected);
+    const mixed = '- First\n\n  Details\n\n  - Child\n\n  More details\n- Next';
+    expect(convertMarkdown(mixed, 'telegram').representations['text/plain']).toBe(
+      '• First\n\n  Details\n  • Child\n\n  More details\n• Next',
+    );
+    expect(convertMarkdown(mixed, 'plain-text').representations['text/plain']).toBe(
+      '• First\n\n  Details\n\n  • Child\n\n  More details\n• Next',
     );
   });
 

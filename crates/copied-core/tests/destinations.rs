@@ -331,6 +331,27 @@ fn telegram_lists_keep_items_together_and_sections_apart() {
 }
 
 #[test]
+fn telegram_keeps_nested_lists_with_their_parent_in_loose_items() {
+    let tight = "- Water\n- [x] Prune\n  - Roses\n  - Herbs\n\n## Plan";
+    let loose = "- Water\n\n- [x] Prune\n\n  - Roses\n\n  - Herbs\n\n## Plan";
+    let expected = reps(tight, CopyTarget::Telegram);
+    assert_eq!(
+        expected.plain,
+        "• Water\n• [x] Prune\n  • Roses\n  • Herbs\n\n**Plan**"
+    );
+    assert_eq!(reps(loose, CopyTarget::Telegram), expected);
+    let mixed = "- First\n\n  Details\n\n  - Child\n\n  More details\n- Next";
+    assert_eq!(
+        plain(mixed, CopyTarget::Telegram),
+        "• First\n\n  Details\n  • Child\n\n  More details\n• Next"
+    );
+    assert_eq!(
+        plain(mixed, CopyTarget::PlainText),
+        "• First\n\n  Details\n\n  • Child\n\n  More details\n• Next"
+    );
+}
+
+#[test]
 fn telegram_html_keeps_quotes_and_code_next_to_lists() {
     let markdown = "Intro\n\n- Item\n  > First\n  >\n  > Second\n\n  ```\n    code\n  ```\n\nAfter";
     assert_eq!(

@@ -87,6 +87,13 @@ struct Renderer {
     notes: HashMap<String, usize>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BlockContext {
+    Root,
+    Nested,
+    ListItem { spread: bool },
+}
+
 impl Renderer {
     fn chat_markup(&self) -> bool {
         self.opts.slack_api || self.opts.whatsapp
@@ -397,16 +404,36 @@ impl Renderer {
         }
     }
 
-    fn blocks(&self, nodes: &[Node], separator: &str, top_level: bool) -> String {
+    fn blocks(&self, nodes: &[Node], context: BlockContext) -> String {
+        let top_level = context == BlockContext::Root;
         if let [node] = nodes {
             return self.block(node, top_level);
         }
-        nodes
-            .iter()
-            .map(|node| self.block(node, top_level))
-            .filter(|v| !v.is_empty())
-            .collect::<Vec<_>>()
-            .join(separator)
+        let mut out = String::new();
+        let mut previous: Option<&Node> = None;
+        for node in nodes {
+            let value = self.block(node, top_level);
+            if value.is_empty() {
+                continue;
+            }
+            if let Some(previous) = previous {
+                // A loose item can mix real paragraphs with a nested list.
+                let tight = match context {
+                    BlockContext::ListItem { spread } => {
+                        !spread
+                            || (self.opts.improved
+                                && self.opts.telegram.is_some()
+                                && matches!(previous, Node::Paragraph(_))
+                                && matches!(node, Node::List { .. }))
+                    }
+                    _ => false,
+                };
+                out.push_str(if tight { "\n" } else { "\n\n" });
+            }
+            out.push_str(&value);
+            previous = Some(node);
+        }
+        out
     }
 
     fn block(&self, node: &Node, top_level: bool) -> String {
@@ -423,7 +450,7 @@ impl Renderer {
                 self.wrap_style(value, Style::default(), "strong", '*')
             }
             Node::Blockquote(children) => {
-                let content = self.blocks(children, "\n\n", false);
+                let content = self.blocks(children, BlockContext::Nested);
                 if self.telegram_html() {
                     return format!(
                         "<blockquote>{}</blockquote>",
@@ -525,7 +552,7 @@ impl Renderer {
                 Some(true) => "[x] ",
                 Some(false) => "[ ] ",
             });
-            let content = self.blocks(children, if *spread { "\n\n" } else { "\n" }, false);
+            let content = self.blocks(children, BlockContext::ListItem { spread: *spread });
             let mut lines = content.split('\n');
             rendered.push_str(lines.next().unwrap_or_default());
             for line in lines {
@@ -690,7 +717,7 @@ pub(crate) fn render_text(children: &[Node], opts: TextOptions) -> String {
         opts,
         notes: footnote_numbers(children),
     };
-    let mut text = renderer.blocks(children, "\n\n", true);
+    let mut text = renderer.blocks(children, BlockContext::Root);
     if !renderer.notes.is_empty() {
         let mut definitions = BTreeMap::new();
         crate::ast::walk(children, &mut |node| {
@@ -710,7 +737,7 @@ pub(crate) fn render_text(children: &[Node], opts: TextOptions) -> String {
             let _ = write!(
                 text,
                 "[{number}] {}",
-                renderer.blocks(blocks, "\n\n", false)
+                renderer.blocks(blocks, BlockContext::Nested)
             );
         }
     }
