@@ -569,7 +569,7 @@ enum CopiedDesktop {
         guard written.types == ["text/plain", "text/html", "text/rtf"],
               let rtf = board.data(forType: .rtf),
               let text = NSAttributedString(rtf: rtf, documentAttributes: nil),
-              text.string == "Café 🚀\n\n• Shipped. See the rollout.\n\n• Next. Check main." else {
+              text.string == "Café 🚀\n\n• Shipped. See the rollout.\n• Next. Check main." else {
             throw Failure("Telegram RTF did not preserve the message layout.")
         }
         let string = text.string as NSString

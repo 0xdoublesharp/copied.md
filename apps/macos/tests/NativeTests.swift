@@ -631,7 +631,7 @@ private func telegramSelfTestFailures() throws {
     try expectFailure("did not preserve the message layout") {
         try CopiedDesktop.testTelegramPasteboard(TestRuntime(warning: false))
     }
-    let unstyled = #"{\rtf1\ansi\uc1 Caf\u233? \u-10179?\u-8576?\par\par\u8226? Shipped. See the rollout.\par\par\u8226? Next. Check main.}"#
+    let unstyled = #"{\rtf1\ansi\uc1 Caf\u233? \u-10179?\u-8576?\par\par\u8226? Shipped. See the rollout.\par\u8226? Next. Check main.}"#
     try expectFailure("did not preserve emphasis") {
         try CopiedDesktop.testTelegramPasteboard(TestRuntime(warning: false, representations: [
             "text/plain": "Example", "text/html": "<p>Example</p>", "text/rtf": unstyled,

@@ -1,8 +1,13 @@
-import type { PhrasingContent, Root, RootContent } from 'mdast';
-import { visit } from 'unist-util-visit';
+import type { Parent, PhrasingContent, Root, RootContent } from 'mdast';
+import { SKIP, visit } from 'unist-util-visit';
 import { tableAsText } from './clipboard-tables';
 import { footnoteNumbers, htmlText } from './document';
-import { signalSpanOpen, spoilerOpen } from './signal-spoilers';
+import {
+  signalSpanOpen,
+  signalSpoilerFallback,
+  spoilerOpen,
+  spoilerPlaceholder,
+} from './signal-spoilers';
 import { toBold, toBoldItalic, toItalic } from './unicode';
 
 type Style = { bold?: boolean; italic?: boolean; strike?: boolean; insideLink?: boolean };
@@ -29,6 +34,37 @@ function telegramHtmlLineBreaks(text: string): string {
     .replace(/\n{2,}(?=<(?:pre|blockquote)>)/g, '\n')
     .replace(/(<\/(?:pre|blockquote)>)\n{2,}/g, '$1\n')
     .replaceAll('\n', '<br>');
+}
+
+// The extension and Node renderers have no native spoiler representation for
+// these chat destinations. Remove hidden content before generating any flavor.
+export function omitChatSpoilers(tree: Root, markdown: string) {
+  if (!/data-spoiler|&#/i.test(markdown)) return;
+  const fallback = signalSpoilerFallback(renderText(tree, { signal: true }));
+  if (!fallback) return;
+
+  // Keep surrounding formatting when a pair of inline tags shares a parent.
+  if (!fallback.malformed) {
+    visit(tree, 'html', (node, index, parent) => {
+      if (!/^<span\s[^<>]*>$/i.test(node.value)) return;
+      if (htmlText(node.value, { renderSpan: signalSpanOpen }) !== spoilerOpen) return;
+      const siblings = (parent as Parent).children;
+      let end = index! + 1;
+      while (end < siblings.length && siblings[end].type !== 'html') end++;
+      const close = siblings[end];
+      if (close?.type === 'html' && /^<\/span\s*>$/i.test(close.value)) {
+        siblings.splice(index!, end - index! + 1, { type: 'text', value: spoilerPlaceholder });
+        return [SKIP, index! + 1];
+      }
+    });
+    const masked = renderText(tree, { signal: true });
+    if (!masked.includes(spoilerOpen) && htmlText(masked) === fallback.plain) return 'info';
+  }
+
+  // Raw blocks, crossing styles and unmatched spans need the complete safe
+  // fallback. Render it as literal text so it cannot turn back into markup.
+  tree.children = [{ type: 'paragraph', children: [{ type: 'text', value: fallback.plain }] }];
+  return fallback.malformed ? 'warning' : 'info';
 }
 
 export function renderText(tree: Root, options: TextOptions = {}): string {
@@ -119,16 +155,19 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
             return styled(node.value, style);
           case 'strong': {
             const value = inline(node.children, { ...style, bold: true });
+            if (style.bold && !signal) return value;
             if (html) return '<strong>' + value + '</strong>';
             return chatMarkup ? '*' + value + '*' : value;
           }
           case 'emphasis': {
             const value = inline(node.children, { ...style, italic: true });
+            if (style.italic && !signal) return value;
             if (html) return '<em>' + value + '</em>';
             return chatMarkup ? '_' + value + '_' : value;
           }
           case 'delete': {
             const value = inline(node.children, { ...style, strike: true });
+            if (style.strike && !signal) return value;
             if (html) return '<s>' + value + '</s>';
             return chatMarkup ? '~' + value + '~' : value;
           }
@@ -158,14 +197,14 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
       .join('');
   }
 
-  function blocks(nodes: RootContent[], separator = '\n\n', topLevel = false): string {
+  function blocks(nodes: RootContent[], separator = '\n\n'): string {
     return nodes
-      .map((node) => block(node, topLevel))
+      .map(block)
       .filter((value) => value !== '')
       .join(separator);
   }
 
-  function block(node: RootContent, topLevel: boolean): string {
+  function block(node: RootContent): string {
     switch (node.type) {
       case 'paragraph':
         return inline(node.children);
@@ -218,14 +257,16 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
                 .join('')
             );
           })
-          .join(telegram && topLevel ? '\n\n' : '\n');
+          .join('\n');
       case 'table': {
         const rows = node.children
           .map((row) =>
             row.children
               .map((cell) => {
                 const content = inline(cell.children);
-                return rtf || telegram === 'html' ? content : content.replaceAll('|', '\\|');
+                return rtf || telegram === 'html' || slackApi
+                  ? content
+                  : content.replaceAll('|', '\\|');
               })
               .join(' | '),
           )
@@ -249,7 +290,7 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
     }
   });
   const text = [
-    blocks(tree.children, '\n\n', true),
+    blocks(tree.children),
     ...[...definitions].sort(([a], [b]) => a - b).map(([, value]) => value),
   ]
     .filter(Boolean)

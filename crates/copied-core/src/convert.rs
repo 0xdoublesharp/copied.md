@@ -63,25 +63,40 @@ pub(crate) fn convert(
     let telegram_markdown =
         improved && target == CopyTarget::Telegram && !options.decorative_unicode;
 
-    // Validity comes from the uncollapsed Signal render: collapsing repeated bold
-    // can hide a spoiler that crosses emphasis the Markdown targets still emit.
-    let malformed = spoiler_target
-        && signal_spoiler_fallback(&render_text(
+    // Validate against uncollapsed Signal emphasis only if a rendered surface
+    // contains markers. This also catches spans decoded from HTML entities.
+    let malformed = std::cell::LazyCell::new(|| {
+        signal_spoiler_fallback(&render_text(
             children,
             TextOptions {
                 signal: true,
                 ..TextOptions::default()
             },
         ))
-        .is_some_and(|fallback| fallback.malformed);
+        .is_some_and(|fallback| fallback.malformed)
+    });
+    let mut resolve = |raw: String, surface: Surface| {
+        if !spoiler_target || !spoilers::has_markers(&raw) {
+            return raw;
+        }
+        let resolved = spoilers::resolve(&raw, surface, !*malformed);
+        if resolved.omitted > 0
+            && !diagnostics
+                .iter()
+                .any(|d| d.code == DiagnosticCode::SpoilerOmitted)
+        {
+            diagnostics.push(spoiler_diagnostic(*malformed, &definition.label));
+        }
+        resolved.text
+    };
 
     let mut representations = ClipboardPayload::default();
     let plain = match target {
         CopyTarget::Discord | CopyTarget::Reddit => {
-            let flavor = if target == CopyTarget::Discord {
-                Flavor::Discord
+            let (flavor, surface) = if target == CopyTarget::Discord {
+                (Flavor::Discord, Surface::Discord)
             } else {
-                Flavor::Reddit
+                (Flavor::Reddit, Surface::Reddit)
             };
             let raw = render_markdown(
                 children,
@@ -91,26 +106,10 @@ pub(crate) fn convert(
                     spoilers: spoiler_target,
                 },
             );
-            if spoiler_target {
-                let surface = if flavor == Flavor::Discord {
-                    Surface::Discord
-                } else {
-                    Surface::Reddit
-                };
-                let resolved = spoilers::resolve(&raw, surface, !malformed);
-                if resolved.regions > 0 && (malformed || resolved.omitted > 0) {
-                    let app = if flavor == Flavor::Discord {
-                        "Discord"
-                    } else {
-                        "Reddit"
-                    };
-                    diagnostics.push(spoiler_diagnostic(malformed, app));
-                }
-                resolved.text
-            } else {
-                raw
-            }
+            resolve(raw, surface)
         }
+        // The HTML renderer supplies the only representation for HTML source.
+        CopyTarget::HtmlSource => String::new(),
         _ => {
             let raw = render_text(
                 children,
@@ -133,20 +132,12 @@ pub(crate) fn convert(
                     ..TextOptions::default()
                 },
             );
-            if spoiler_target {
-                let surface = if telegram_markdown {
-                    Surface::TelegramMarkdown
-                } else {
-                    Surface::Plain
-                };
-                let resolved = spoilers::resolve(&raw, surface, !malformed);
-                if resolved.omitted > 0 {
-                    diagnostics.push(spoiler_diagnostic(malformed, "Telegram"));
-                }
-                resolved.text
+            let surface = if telegram_markdown {
+                Surface::TelegramMarkdown
             } else {
-                raw
-            }
+                Surface::Plain
+            };
+            resolve(raw, surface)
         }
     };
     representations.plain = plain;
@@ -162,19 +153,7 @@ pub(crate) fn convert(
             representations.rtf = Some(render_text(children, telegram(Telegram::Rtf)));
         }
         let html = render_text(children, telegram(Telegram::Html));
-        if spoiler_target {
-            let resolved = spoilers::resolve(&html, Surface::TelegramHtml, !malformed);
-            if resolved.omitted > 0
-                && !diagnostics
-                    .iter()
-                    .any(|d| d.code == DiagnosticCode::SpoilerOmitted)
-            {
-                diagnostics.push(spoiler_diagnostic(malformed, "Telegram"));
-            }
-            representations.html = Some(resolved.text);
-        } else {
-            representations.html = Some(html);
-        }
+        representations.html = Some(resolve(html, Surface::TelegramHtml));
     } else if target == CopyTarget::Signal {
         let html = render_text(
             children,

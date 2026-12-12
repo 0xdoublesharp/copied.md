@@ -2,7 +2,7 @@ import type { Element } from 'hast';
 import { htmlText } from './document';
 
 export const spoilerOpen = '<span data-spoiler="true">';
-const placeholder = '[spoiler omitted]';
+export const spoilerPlaceholder = '[spoiler omitted]';
 
 export function signalSpanOpen(node: Element): string {
   return String(node.properties.dataSpoiler).toLowerCase() === 'true' ? spoilerOpen : '<span>';
@@ -32,7 +32,7 @@ export function signalSpoilerFallback(html: string) {
       spoilerDepth += closing ? -1 : 1;
       if (spoilerDepth === 0) cursor = match.index + tag.length;
     } else if (tag === spoilerOpen) {
-      visible += html.slice(cursor, match.index) + placeholder;
+      visible += html.slice(cursor, match.index) + spoilerPlaceholder;
       spoilerDepth = 1;
     }
   }

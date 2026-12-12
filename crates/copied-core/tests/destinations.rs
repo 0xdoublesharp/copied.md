@@ -313,6 +313,24 @@ fn telegram_keeps_code_outside_emphasis_markers() {
 }
 
 #[test]
+fn telegram_lists_keep_items_together_and_sections_apart() {
+    let markdown = "## Portfolio\n\n- First\n- Second\n\n- [x] Done\n  - Nested\n  - More\n\n## Next\n\n9. Review\n10. Ship\n\n    Follow up.\n11. Verify\n\nEnd";
+    let result = convert(markdown, CopyTarget::Telegram);
+    let payload = result.representations;
+    assert_eq!(
+        payload.plain,
+        "**Portfolio**\n\n• First\n• Second\n• [x] Done\n  • Nested\n  • More\n\n**Next**\n\n9. Review\n10. Ship\n\n    Follow up.\n11. Verify\n\nEnd"
+    );
+    assert_eq!(
+        payload.html.as_deref(),
+        Some(
+            "<strong>Portfolio</strong><br><br>• First<br>• Second<br>• [x] Done<br>&nbsp;&nbsp;• Nested<br>&nbsp;&nbsp;• More<br><br><strong>Next</strong><br><br>9. Review<br>10. Ship<br><br>&nbsp;&nbsp;&nbsp;&nbsp;Follow up.<br>11. Verify<br><br>End"
+        )
+    );
+    assert_eq!(result.metrics.output_length, payload.plain.chars().count());
+}
+
+#[test]
 fn telegram_html_keeps_quotes_and_code_next_to_lists() {
     let markdown = "Intro\n\n- Item\n  > First\n  >\n  > Second\n\n  ```\n    code\n  ```\n\nAfter";
     assert_eq!(
@@ -639,7 +657,7 @@ fn sentinel_characters_in_source_cannot_forge_spoilers() {
 }
 
 #[test]
-fn telegram_spoiler_markers_cannot_be_forged_with_html_entities() {
+fn spoiler_markers_cannot_be_forged_with_html_entities() {
     for source in [
         "<span data-spoiler=\"true\">secret&#xFDD2; hidden</span>",
         "<div><span data-spoiler=\"true\">secret&#xFDD2; hidden</span></div>",
@@ -647,6 +665,19 @@ fn telegram_spoiler_markers_cannot_be_forged_with_html_entities() {
         let payload = reps(source, CopyTarget::Telegram);
         assert!(payload.plain.ends_with(" hidden||"), "{}", payload.plain);
         assert!(payload.html.unwrap().ends_with(" hidden</tg-spoiler>"));
+        assert_eq!(plain(source, CopyTarget::Discord), "||secret� hidden||");
+        assert_eq!(plain(source, CopyTarget::Reddit), ">!secret� hidden!<");
+    }
+    for body in [
+        "[label](https://example.org/&#xFDD2; \"title&#xFDD2;\")",
+        "![alt&#xFDD2;](https://example.org/&#xFDD2;)",
+        "<img alt=\"alt&#xFDD2;\">",
+    ] {
+        let source = format!("Start <span data-spoiler=\"true\">{body} hidden</span> end");
+        for (target, close) in [(CopyTarget::Discord, "||"), (CopyTarget::Reddit, "!<")] {
+            let out = plain(&source, target);
+            assert!(out.ends_with(&format!(" hidden{close} end")), "{out}");
+        }
     }
 }
 

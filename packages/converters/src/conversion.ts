@@ -2,7 +2,7 @@ import twitterText from 'twitter-text';
 import { EXIT, visit } from 'unist-util-visit';
 import { readMarkdown } from './document';
 import { renderMarkdown } from './render-markdown';
-import { renderText } from './render-text';
+import { omitChatSpoilers, renderText } from './render-text';
 import { renderRichHtml } from './rich-html';
 import { signalSpoilerFallback } from './signal-spoilers';
 import type { ClipboardPayload, Diagnostic } from './types';
@@ -69,6 +69,19 @@ export function convertMarkdown(
   if (!profile) throw new RangeError('Unknown copy target: ' + target);
   const { tree, diagnostics } = readMarkdown(markdown, options.sourceUrl);
   const markdownTarget = target === 'discord' || target === 'reddit';
+  if (markdownTarget || target === 'telegram') {
+    const severity = omitChatSpoilers(tree, markdown);
+    if (severity) {
+      diagnostics.push({
+        code: 'spoiler-omitted',
+        severity,
+        message:
+          severity === 'warning'
+            ? 'A malformed spoiler was omitted.'
+            : 'Spoilers were omitted from the copied message.',
+      });
+    }
+  }
   const plain = markdownTarget
     ? renderMarkdown(tree, target)
     : renderText(tree, {

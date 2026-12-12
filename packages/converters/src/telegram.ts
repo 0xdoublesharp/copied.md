@@ -1,5 +1,6 @@
 import type { Node, PhrasingContent, BlockContent } from 'mdast';
 import { BaseConverter } from './base-converter';
+import { omitChatSpoilers } from './render-text';
 import { Platform } from './types';
 import type { ConversionResult } from './types';
 import { toBold, toItalic, toBoldItalic } from './unicode';
@@ -14,6 +15,7 @@ export class TelegramConverter extends BaseConverter {
     }
 
     const tree = this.parseMarkdown(markdown);
+    omitChatSpoilers(tree, markdown);
     const mdv2Lines: string[] = [];
     const htmlLines: string[] = [];
 
@@ -70,9 +72,10 @@ export class TelegramConverter extends BaseConverter {
       case 'list': {
         const items = 'children' in node ? (node.children as Node[]) : [];
         const ordered = 'ordered' in node ? (node.ordered as boolean) : false;
+        const start = 'start' in node && typeof node.start === 'number' ? node.start : 1;
         return items
           .map((item, i) => {
-            const prefix = this.getListPrefix(item, ordered, i);
+            const prefix = this.getListPrefix(item, ordered, start + i);
             const content = 'children' in item ? (item.children as BlockContent[]) : [];
             return prefix + content.map((c) => this.processBlock(c)).join('\n');
           })
@@ -145,11 +148,11 @@ export class TelegramConverter extends BaseConverter {
       .join('');
   }
 
-  private getListPrefix(item: Node, ordered: boolean, index: number): string {
+  private getListPrefix(item: Node, ordered: boolean, ordinal: number): string {
     if (!ordered && 'checked' in item && typeof item.checked === 'boolean') {
       return item.checked ? '☑ ' : '☐ ';
     }
-    return ordered ? `${index + 1}. ` : '• ';
+    return ordered ? `${ordinal}. ` : '• ';
   }
 
   private applyStyle(text: string, style: 'normal' | 'bold' | 'italic' | 'bolditalic'): string {
@@ -194,13 +197,21 @@ export class TelegramConverter extends BaseConverter {
         const items = 'children' in node ? (node.children as Node[]) : [];
         const ordered = 'ordered' in node ? (node.ordered as boolean) : false;
         const tag = ordered ? 'ol' : 'ul';
+        const start =
+          ordered && 'start' in node && typeof node.start === 'number' && node.start !== 1
+            ? ` start="${node.start}"`
+            : '';
         const itemsHtml = items
           .map((item) => {
             const content = 'children' in item ? (item.children as BlockContent[]) : [];
-            return '<li>' + content.map((c) => this.processBlockHtml(c)).join('') + '</li>';
+            const body =
+              content.length === 1 && content[0].type === 'paragraph'
+                ? this.processInlineHtml(content[0].children)
+                : content.map((c) => this.processBlockHtml(c)).join('');
+            return '<li>' + body + '</li>';
           })
           .join('');
-        return `<${tag}>${itemsHtml}</${tag}>`;
+        return `<${tag}${start}>${itemsHtml}</${tag}>`;
       }
       case 'thematicBreak':
         return '<hr>';

@@ -35,9 +35,13 @@ fn is_sentinel(ch: char) -> bool {
     matches!(ch, OPEN_SPOILER | OPEN_SPAN | CLOSE_SPAN | OPEN_OMITTED)
 }
 
+pub(crate) fn has_markers(text: &str) -> bool {
+    !text.is_ascii() && text.contains(is_sentinel)
+}
+
 /// Replaces sentinel characters in source text with U+FFFD.
 pub(crate) fn neutralize(markdown: &str) -> Cow<'_, str> {
-    if markdown.contains(is_sentinel) {
+    if has_markers(markdown) {
         Cow::Owned(
             markdown
                 .chars()
@@ -255,8 +259,6 @@ pub(crate) enum Surface {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct Resolved {
     pub text: String,
-    /// Spoiler regions found.
-    pub regions: usize,
     /// Regions replaced by the placeholder.
     pub omitted: usize,
 }
@@ -508,7 +510,6 @@ fn resolve_rendered(
             CLOSE_SPAN => {
                 depth -= 1;
                 if depth == 0 {
-                    resolved.regions += 1;
                     let fits_telegram = surface != Surface::TelegramMarkdown
                         || (out.chars().next_back().is_none_or(char::is_whitespace)
                             && rendered[index + ch.len_utf8()..]
@@ -534,7 +535,6 @@ fn resolve_rendered(
         }
     }
     if depth > 0 {
-        resolved.regions += 1;
         resolved.omitted += 1;
         out.push_str(&placeholder(surface, &content));
     }

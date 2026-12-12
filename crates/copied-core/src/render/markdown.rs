@@ -4,7 +4,8 @@
 //! `emphasis: '*'`, `fences: true` and `listItemIndent: 'one'`.
 
 use super::spoilers::{
-    CLOSE_SPAN, OPEN_OMITTED, OPEN_SPAN, OPEN_SPOILER, is_spoiler_span, partial_spoiler_start,
+    CLOSE_SPAN, OPEN_OMITTED, OPEN_SPAN, OPEN_SPOILER, is_spoiler_span, neutralize,
+    partial_spoiler_start,
 };
 use super::text::{TextOptions, longest_streak, render_text};
 use crate::ast::{Align, Node};
@@ -46,6 +47,34 @@ fn sub_text_options(opts: MarkdownOptions) -> TextOptions {
     }
 }
 
+// Character references can decode to private span markers after the source was
+// cleaned. Protect the parsed fields before inserting any real markers.
+fn neutralize_decoded(node: &mut Node) {
+    fn clean(value: &mut String) {
+        if let std::borrow::Cow::Owned(clean) = neutralize(value) {
+            *value = clean;
+        }
+    }
+    match node {
+        Node::Text(text) => clean(text),
+        Node::Link { url, title, .. } | Node::Image { url, title, .. } => {
+            clean(url);
+            if let Some(title) = title {
+                clean(title);
+            }
+            if let Node::Image { alt, .. } = node {
+                clean(alt);
+            }
+        }
+        Node::Code { lang, meta, .. } => {
+            for field in lang.iter_mut().chain(meta) {
+                clean(field);
+            }
+        }
+        _ => {}
+    }
+}
+
 impl Prepare<'_> {
     fn html_value(&self, value: &str) -> String {
         if !self.opts.spoilers {
@@ -76,6 +105,7 @@ impl Prepare<'_> {
         html_text(
             value,
             TextHooks {
+                escape: Some(&|text| neutralize(text).into_owned()),
                 span: Some(&span),
                 ..TextHooks::default()
             },
@@ -107,7 +137,10 @@ impl Prepare<'_> {
 
     fn nodes(&self, nodes: Vec<Node>) -> Vec<Node> {
         let mut out = Vec::with_capacity(nodes.len());
-        for node in nodes {
+        for mut node in nodes {
+            if self.opts.spoilers {
+                neutralize_decoded(&mut node);
+            }
             match node {
                 Node::Html(value) => out.push(Node::Text(self.html_value(&value))),
                 Node::Text(value) if self.opts.spoilers => match partial_spoiler_start(&value) {

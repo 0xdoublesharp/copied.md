@@ -109,6 +109,9 @@ fn block_prefix(line: &str) -> (usize, &str) {
 /// Counts delimiter characters that may still be open, per delimiter kind. A
 /// run only cancels openers of its own character, and only when it can close.
 fn inline_open(text: &str, open: &mut [usize; 3], max: &mut usize, block: usize) {
+    if !text.contains(['*', '_', '~']) {
+        return;
+    }
     let chars: Vec<char> = text.chars().collect();
     let mut index = 0;
     while index < chars.len() {

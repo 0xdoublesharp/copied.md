@@ -114,7 +114,7 @@ describe('Markdown conversion properties', () => {
             expect(Object.keys(result.representations).sort()).toEqual(
               [
                 'text/plain',
-                ...(rich && !malformedSpoiler
+                ...(rich && !(id === 'signal' && malformedSpoiler)
                   ? [id === 'signal' ? 'text/signal' : 'text/html']
                   : []),
                 ...(id === 'telegram' && plain ? ['text/rtf'] : []),

@@ -53,6 +53,9 @@ struct Style {
 }
 
 fn html_escape(value: &str) -> String {
+    if !value.contains(['&', '<', '>']) {
+        return value.to_owned();
+    }
     value
         .replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -69,15 +72,14 @@ pub(crate) fn telegram_html_line_breaks(text: &str) -> String {
         let after = &rest[start + run..];
         let before_block = after.starts_with("<pre>") || after.starts_with("<blockquote>");
         let after_block = collapsed.ends_with("</pre>") || collapsed.ends_with("</blockquote>");
-        if run >= 2 && (before_block || after_block) {
-            collapsed.push('\n');
-        } else {
-            collapsed.push_str(&rest[start..start + run]);
+        let breaks = if before_block || after_block { 1 } else { run };
+        for _ in 0..breaks {
+            collapsed.push_str("<br>");
         }
         rest = after;
     }
     collapsed.push_str(rest);
-    collapsed.replace('\n', "<br>")
+    collapsed
 }
 
 struct Renderer {
@@ -107,7 +109,7 @@ impl Renderer {
     }
 
     fn escape(&self, value: &str) -> String {
-        let value = if self.opts.spoilers && self.opts.telegram.is_some() {
+        let value = if self.opts.spoilers {
             // Markdown and HTML entities can decode to a sentinel after parsing.
             spoilers::neutralize(value)
         } else {
@@ -303,6 +305,9 @@ impl Renderer {
     }
 
     fn inline(&self, nodes: &[Node], style: Style) -> String {
+        if let [Node::Text(value)] = nodes {
+            return self.text_node(value, style);
+        }
         let mut out = String::new();
         for node in nodes {
             match node {
@@ -393,6 +398,9 @@ impl Renderer {
     }
 
     fn blocks(&self, nodes: &[Node], separator: &str, top_level: bool) -> String {
+        if let [node] = nodes {
+            return self.block(node, top_level);
+        }
         nodes
             .iter()
             .map(|node| self.block(node, top_level))
@@ -478,7 +486,13 @@ impl Renderer {
     }
 
     fn list(&self, ordered: bool, start: Option<u32>, items: &[Node], top_level: bool) -> String {
-        let mut rendered = Vec::with_capacity(items.len());
+        // Only the frozen TypeScript oracle double-spaces top-level Telegram items.
+        let separator = if !self.opts.improved && self.opts.telegram.is_some() && top_level {
+            "\n\n"
+        } else {
+            "\n"
+        };
+        let mut rendered = String::new();
         for (index, item) in items.iter().enumerate() {
             let Node::ListItem {
                 spread,
@@ -488,40 +502,45 @@ impl Renderer {
             else {
                 continue;
             };
+            if !rendered.is_empty() {
+                rendered.push_str(separator);
+            }
             let marker = if ordered {
-                format!("{}. ", u64::from(start.unwrap_or(1)) + index as u64)
+                Cow::Owned(format!(
+                    "{}. ",
+                    u64::from(start.unwrap_or(1)) + index as u64
+                ))
             } else if self.opts.whatsapp {
-                "- ".to_owned()
+                Cow::Borrowed("- ")
             } else {
-                "• ".to_owned()
+                Cow::Borrowed("• ")
             };
-            let task = match checked {
+            if self.rtf() {
+                rendered.push_str(&escape_rtf_utf16(&marker));
+            } else {
+                rendered.push_str(&marker);
+            }
+            rendered.push_str(match checked {
                 None => "",
                 Some(true) => "[x] ",
                 Some(false) => "[ ] ",
-            };
+            });
             let content = self.blocks(children, if *spread { "\n\n" } else { "\n" }, false);
             let mut lines = content.split('\n');
-            let first = lines.next().unwrap_or("");
-            let indent =
-                (if self.telegram_html() { "&nbsp;" } else { " " }).repeat(marker.chars().count());
-            let mut value = format!("{}{task}{first}", self.escape(&marker));
+            rendered.push_str(lines.next().unwrap_or_default());
             for line in lines {
-                value.push('\n');
+                rendered.push('\n');
                 let block_line = self.telegram_html()
                     && (line.starts_with("<pre>") || line.starts_with("<blockquote>"));
                 if !line.is_empty() && !block_line {
-                    value.push_str(&indent);
+                    for _ in marker.chars() {
+                        rendered.push_str(if self.telegram_html() { "&nbsp;" } else { " " });
+                    }
                 }
-                value.push_str(line);
+                rendered.push_str(line);
             }
-            rendered.push(value);
         }
-        rendered.join(if self.opts.telegram.is_some() && top_level {
-            "\n\n"
-        } else {
-            "\n"
-        })
+        rendered
     }
 
     fn cells(&self, rows: &[Node], escape_pipes: bool) -> Vec<Vec<String>> {
@@ -671,33 +690,39 @@ pub(crate) fn render_text(children: &[Node], opts: TextOptions) -> String {
         opts,
         notes: footnote_numbers(children),
     };
-    let mut definitions: BTreeMap<usize, String> = BTreeMap::new();
-    crate::ast::walk(children, &mut |node| {
-        if let Node::FootnoteDefinition {
-            identifier,
-            children,
-        } = node
-            && let Some(&number) = renderer.notes.get(identifier)
-            && !definitions.contains_key(&number)
-        {
-            definitions.insert(
-                number,
-                format!("[{number}] {}", renderer.blocks(children, "\n\n", false)),
+    let mut text = renderer.blocks(children, "\n\n", true);
+    if !renderer.notes.is_empty() {
+        let mut definitions = BTreeMap::new();
+        crate::ast::walk(children, &mut |node| {
+            if let Node::FootnoteDefinition {
+                identifier,
+                children,
+            } = node
+                && let Some(&number) = renderer.notes.get(identifier)
+            {
+                definitions.entry(number).or_insert(children);
+            }
+        });
+        for (number, blocks) in definitions {
+            if !text.is_empty() {
+                text.push_str("\n\n");
+            }
+            let _ = write!(
+                text,
+                "[{number}] {}",
+                renderer.blocks(blocks, "\n\n", false)
             );
         }
-    });
-    let text = std::iter::once(renderer.blocks(children, "\n\n", true))
-        .chain(definitions.into_values())
-        .filter(|v| !v.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n\n");
+    }
     if opts.signal {
         return text.replace('\n', "<br>");
     }
     match opts.telegram {
         Some(Telegram::Html) => telegram_html_line_breaks(&text),
         Some(Telegram::Rtf) => rtf_document(&text),
-        Some(Telegram::Markdown) => finish_telegram_markdown(&text),
+        Some(Telegram::Markdown) if text.contains(TELEGRAM_CODE_BOUNDARY) => {
+            finish_telegram_markdown(&text)
+        }
         _ => text,
     }
 }

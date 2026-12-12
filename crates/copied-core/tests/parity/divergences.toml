@@ -52,6 +52,17 @@ fields = ["text/plain", "metrics"]
 cases = ["whitespace-only", "clipboard-fidelity", "headings-and-styles", "tables-gfm-and-html", "code-blocks-and-backticks", "telegram-rtf-unicode-and-tabs", "x-weighted-length"]
 
 [[divergence]]
+id = "telegram-list-spacing"
+title = "Keep Telegram list items on consecutive lines"
+rationale = """
+Adjacent items share a single line break in both Telegram representations.
+Paragraphs within an item and separate blocks still have their own spacing.
+"""
+targets = ["telegram"]
+fields = ["text/plain", "text/html", "metrics"]
+cases = ["clipboard-fidelity", "lists-and-tasks"]
+
+[[divergence]]
 id = "telegram-omit-rtf"
 title = "Telegram clipboard payloads use HTML and plain text"
 rationale = """

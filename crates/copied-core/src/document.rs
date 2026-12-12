@@ -64,17 +64,22 @@ pub(crate) fn read_markdown(markdown: &str, source_url: Option<&str>) -> Documen
     };
 
     let mut definitions: HashMap<String, (String, Option<String>)> = HashMap::new();
-    ast::walk(&children, &mut |node| {
-        if let Node::Definition {
+    let mut has_destinations = false;
+    ast::walk(&children, &mut |node| match node {
+        Node::Definition {
             identifier,
             url,
             title,
-        } = node
-        {
+        } => {
             definitions
                 .entry(identifier.clone())
                 .or_insert_with(|| (url.clone(), title.clone()));
         }
+        Node::Link { .. }
+        | Node::LinkReference { .. }
+        | Node::Image { .. }
+        | Node::ImageReference { .. } => has_destinations = true,
+        _ => {}
     });
 
     let mut resolver = Resolver {
@@ -82,9 +87,14 @@ pub(crate) fn read_markdown(markdown: &str, source_url: Option<&str>) -> Documen
         source_url,
         diagnostics: IndexMap::new(),
     };
-    children = resolver.resolve(children);
+    // Resolving links rebuilds every child vector, even in a text-only list.
+    if has_destinations {
+        children = resolver.resolve(children);
+    }
     let diagnostics = resolver.diagnostics.into_values().collect();
-    strip_definitions(&mut children);
+    if !definitions.is_empty() {
+        strip_definitions(&mut children);
+    }
     Document {
         children,
         diagnostics,

@@ -65,6 +65,27 @@ describe('TelegramConverter', () => {
     expect(result.payload['text/plain']).toContain('☑ Done');
   });
 
+  it('uses compact list items and preserves the starting number in both formats', () => {
+    const { payload } = converter.convert('- A\n- B\n\n9. C\n10. D');
+    expect(payload['text/plain']).toBe('• A\n• B\n\n9. C\n10. D');
+    expect(payload['text/html']).toBe(
+      '<ul><li>A</li><li>B</li></ul><ol start="9"><li>C</li><li>D</li></ol>',
+    );
+  });
+
+  it('retains nested list structure when compacting simple bullets', () => {
+    const { payload } = converter.convert(FIXTURES.nestedList);
+    expect(payload['text/html']).toBe(
+      '<ul><li><p>Parent</p><ul><li>Child 1</li><li>Child 2</li></ul></li></ul>',
+    );
+  });
+
+  it('keeps hidden text off both clipboard formats', () => {
+    const { payload } = converter.convert('Before <span data-spoiler="true">private</span> after');
+    expect(payload['text/plain']).toBe('Before [spoiler omitted] after');
+    expect(payload['text/html']).toBe('<p>Before [spoiler omitted] after</p>');
+  });
+
   it('provides HTML payload for rich paste', () => {
     const result = converter.convert(FIXTURES.bold);
     expect(result.payload['text/html']).toBeDefined();

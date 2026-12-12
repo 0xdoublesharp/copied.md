@@ -180,14 +180,12 @@ fn content_end_line(node: &mdast::Node) -> Option<usize> {
 /// between two of its direct children; `markdown-rs` also counts trailing blank
 /// lines, so recompute it from positions.
 fn item_spread(item: &mdast::ListItem) -> bool {
-    let lines: Option<Vec<(usize, usize)>> = item
-        .children
-        .iter()
-        .map(|c| Some((c.position()?.start.line, content_end_line(c)?)))
-        .collect();
-    lines.map_or(item.spread, |lines| {
-        lines.windows(2).any(|pair| pair[1].0 > pair[0].1 + 1)
-    })
+    item.children.windows(2).any(
+        |pair| match (content_end_line(&pair[0]), pair[1].position()) {
+            (Some(end), Some(next)) => next.start.line > end + 1,
+            _ => item.spread,
+        },
+    )
 }
 
 fn convert_all(nodes: &[mdast::Node]) -> Vec<Node> {
