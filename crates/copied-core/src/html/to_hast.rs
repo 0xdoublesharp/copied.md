@@ -84,16 +84,17 @@ fn footnote_safe_id(identifier: &str) -> String {
 
 /// Footnote bookkeeping (`footnoteById`, `footnoteOrder`, `footnoteCounts`).
 struct State<'a> {
+    compact_lists: bool,
     by_id: HashMap<String, &'a [Node]>,
     order: Vec<String>,
     counts: HashMap<String, usize>,
 }
 
 impl<'a> State<'a> {
-    fn all(&mut self, nodes: &'a [Node], parent: Option<&'a Node>) -> Vec<Hast> {
+    fn all(&mut self, nodes: &'a [Node], list_loose: Option<bool>) -> Vec<Hast> {
         let mut values = Vec::new();
         for (index, node) in nodes.iter().enumerate() {
-            let mut result = self.one(node, parent);
+            let mut result = self.one(node, list_loose);
             if index > 0
                 && matches!(nodes[index - 1], Node::Break)
                 && let Some(first) = result.first_mut()
@@ -114,24 +115,30 @@ impl<'a> State<'a> {
     }
 
     #[allow(clippy::too_many_lines)]
-    fn one(&mut self, node: &'a Node, parent: Option<&'a Node>) -> Vec<Hast> {
+    fn one(&mut self, node: &'a Node, list_loose: Option<bool>) -> Vec<Hast> {
         vec![match node {
-            Node::Paragraph(children) => el("p", vec![], self.all(children, Some(node))),
+            Node::Paragraph(children) => el("p", vec![], self.all(children, None)),
             Node::Heading { depth, children } => {
-                el(&format!("h{depth}"), vec![], self.all(children, Some(node)))
+                el(&format!("h{depth}"), vec![], self.all(children, None))
             }
             Node::ThematicBreak => el("hr", vec![], vec![]),
             Node::Blockquote(children) => {
-                let content = self.all(children, Some(node));
+                let content = self.all(children, None);
                 el("blockquote", vec![], wrap(content, true))
             }
             Node::List {
                 ordered,
                 start,
                 children,
-                ..
+                spread,
             } => {
-                let results = self.all(children, Some(node));
+                // Source HTML follows GFM's list-wide looseness. Compute it
+                // once instead of scanning every sibling for each item.
+                let loose = *spread
+                    || children
+                        .iter()
+                        .any(|s| matches!(s, Node::ListItem { spread: true, .. }));
+                let results = self.all(children, Some(loose));
                 let mut attrs = Vec::new();
                 if let Some(start) = start
                     && *start != 1
@@ -161,19 +168,14 @@ impl<'a> State<'a> {
                 children,
                 spread,
             } => {
-                let mut results = self.all(children, Some(node));
-                let loose = match parent {
-                    Some(Node::List {
-                        spread: list_spread,
-                        children: siblings,
-                        ..
-                    }) => {
-                        *list_spread
-                            || siblings
-                                .iter()
-                                .any(|s| matches!(s, Node::ListItem { spread: true, .. }))
-                    }
-                    _ => *spread,
+                let mut results = self.all(children, None);
+                // Pasting a standalone paragraph inside each item can add a
+                // full paragraph margin. Preserve real multi-block items.
+                let loose = if self.compact_lists {
+                    *spread
+                        && !matches!(children.as_slice(), [Node::Paragraph(_), Node::List { .. }])
+                } else {
+                    list_loose.unwrap_or(*spread)
                 };
                 let mut attrs = Vec::new();
                 if let Some(checked) = checked {
@@ -231,9 +233,9 @@ impl<'a> State<'a> {
                 el("pre", vec![], vec![el("code", attrs, vec![text(content)])])
             }
             Node::Text(value) => text(trim_lines(value)),
-            Node::Emphasis(children) => el("em", vec![], self.all(children, Some(node))),
-            Node::Strong(children) => el("strong", vec![], self.all(children, Some(node))),
-            Node::Delete(children) => el("del", vec![], self.all(children, Some(node))),
+            Node::Emphasis(children) => el("em", vec![], self.all(children, None)),
+            Node::Strong(children) => el("strong", vec![], self.all(children, None)),
+            Node::Delete(children) => el("del", vec![], self.all(children, None)),
             Node::InlineCode(value) => {
                 let value = value.replace("\r\n", " ").replace(['\r', '\n'], " ");
                 el("code", vec![], vec![text(value)])
@@ -248,7 +250,7 @@ impl<'a> State<'a> {
                 if let Some(title) = title {
                     attrs.push(("title", title.clone()));
                 }
-                el("a", attrs, self.all(children, Some(node)))
+                el("a", attrs, self.all(children, None))
             }
             Node::Image { url, title, alt } => {
                 let mut attrs = vec![("src", normalize_uri(url)), ("alt", alt.clone())];
@@ -308,7 +310,7 @@ impl<'a> State<'a> {
                 el("table", vec![], wrap(content, true))
             }
             Node::TableRow(_) => self.table_row(node, 1, &[]),
-            Node::TableCell(children) => el("td", vec![], self.all(children, Some(node))),
+            Node::TableCell(children) => el("td", vec![], self.all(children, None)),
             // References are resolved by the document pass.
             Node::LinkReference { .. }
             | Node::ImageReference { .. }
@@ -332,7 +334,7 @@ impl<'a> State<'a> {
                 attrs.push(("align", value.to_owned()));
             }
             let children = match cells.get(index) {
-                Some(cell) => self.all(cell.children().map_or(&[], Vec::as_slice), Some(cell)),
+                Some(cell) => self.all(cell.children().map_or(&[], Vec::as_slice), None),
                 None => Vec::new(),
             };
             out.push(el(tag, attrs, children));
@@ -458,10 +460,11 @@ fn feed(builder: &mut RawBuilder, nodes: &[Hast]) {
 }
 
 /// Converts mdast into a parsed, not yet sanitized, HTML fragment.
-pub(crate) fn to_html_tree(children: &[Node]) -> Fragment {
+pub(crate) fn to_html_tree(children: &[Node], compact_lists: bool) -> Fragment {
     let mut by_id = HashMap::new();
     collect_footnotes(children, &mut by_id);
     let mut state = State {
+        compact_lists,
         by_id,
         order: Vec::new(),
         counts: HashMap::new(),
@@ -490,7 +493,7 @@ mod tests {
     use crate::html::serialize::serialize;
 
     fn html(nodes: &[Node]) -> String {
-        serialize(&to_html_tree(nodes).children)
+        serialize(&to_html_tree(nodes, false).children)
     }
 
     #[test]

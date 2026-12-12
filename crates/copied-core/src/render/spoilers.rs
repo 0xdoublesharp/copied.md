@@ -240,7 +240,7 @@ pub(crate) fn signal_spoiler_fallback(html: &str) -> Option<Fallback> {
         visible.push_str(&html[cursor..]);
     }
     Some(Fallback {
-        plain: html_text(&visible, TextHooks::default()),
+        plain: html_text(&visible.replace("&nbsp;", " "), TextHooks::default()),
         malformed: malformed || spoiler_depth > 0,
     })
 }

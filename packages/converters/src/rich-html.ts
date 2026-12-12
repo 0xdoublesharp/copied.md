@@ -1,10 +1,10 @@
 import { fromHtml } from 'hast-util-from-html';
 import type { Root as HtmlRoot } from 'hast';
-import type { Root } from 'mdast';
+import type { ListItem, Root } from 'mdast';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
-import remarkRehype from 'remark-rehype';
+import remarkRehype, { defaultHandlers } from 'remark-rehype';
 import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
 import { tableAsText } from './clipboard-tables';
@@ -19,9 +19,29 @@ const schema = {
 const toHtml = unified()
   .use(remarkRehype, { allowDangerousHtml: true, clobberPrefix: '' })
   .use(rehypeRaw);
+// Passing only the item keeps a loose sibling from adding paragraph
+// margins to every bullet. HTML Source retains the original GFM structure.
+const toPasteHtml = unified()
+  .use(remarkRehype, {
+    allowDangerousHtml: true,
+    clobberPrefix: '',
+    handlers: {
+      listItem(state, node: ListItem) {
+        const [label, nested] = node.children;
+        const compact =
+          node.children.length === 2 && label.type === 'paragraph' && nested.type === 'list';
+        return defaultHandlers.listItem(
+          state,
+          compact ? { ...node, spread: false } : node,
+          undefined,
+        );
+      },
+    },
+  })
+  .use(rehypeRaw);
 const sanitizer = unified().use(rehypeSanitize, schema).use(rehypeStringify);
 
-type Destination = 'slack-paste' | 'teams' | 'word';
+type Destination = 'rich-text' | 'slack-paste' | 'teams' | 'word';
 
 // Add only fixed, app-specific styles after sanitization has stripped source styles.
 const destinationStyles: Record<'teams' | 'word', Record<string, string>> = {
@@ -42,7 +62,8 @@ const destinationStyles: Record<'teams' | 'word', Record<string, string>> = {
 };
 
 export function renderRichHtml(tree: Root, sourceUrl?: string, destination?: Destination): string {
-  return renderSafeHtml(toHtml.runSync(tree), sourceUrl, destination);
+  const renderer = destination ? toPasteHtml : toHtml;
+  return renderSafeHtml(renderer.runSync(tree), sourceUrl, destination);
 }
 
 export function sanitizeHtmlFragment(html: string): string {
@@ -78,7 +99,16 @@ function renderSafeHtml(tree: HtmlRoot, sourceUrl?: string, destination?: Destin
 
   const clean = sanitizer.runSync(tree) as HtmlRoot;
   const ids = new Set<string>();
-  visit(clean, 'element', (node) => {
+  visit(clean, 'element', (node, index, parent) => {
+    // Rich paste clients often strip checkbox controls entirely.
+    if (destination && node.tagName === 'input') {
+      const next = parent!.children[index! + 1];
+      const space = next && !(next.type === 'text' && next.value.startsWith(' ')) ? ' ' : '';
+      parent!.children[index!] = {
+        type: 'text',
+        value: (node.properties.checked ? '☑' : '☐') + space,
+      };
+    }
     if (typeof node.properties.id === 'string') ids.add(node.properties.id);
   });
   visit(clean, 'element', (node) => {
@@ -105,7 +135,7 @@ function renderSafeHtml(tree: HtmlRoot, sourceUrl?: string, destination?: Destin
       };
       return [SKIP, index! + 1];
     });
-  } else if (destination) {
+  } else if (destination === 'teams' || destination === 'word') {
     const styles = destinationStyles[destination];
     visit(clean, 'element', (node) => {
       if (Object.hasOwn(styles, node.tagName)) node.properties.style = styles[node.tagName];

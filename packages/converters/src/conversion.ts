@@ -113,7 +113,9 @@ export function convertMarkdown(
     if (!fallback?.malformed) representations['text/signal'] = html;
   } else if (profile.rich || target === 'html-source') {
     const destination =
-      target === 'teams' || target === 'word' || target === 'slack-paste' ? target : undefined;
+      target === 'teams' || target === 'word' || target === 'slack-paste' || target === 'rich-text'
+        ? target
+        : undefined;
     const html =
       target === 'telegram'
         ? renderText(tree, { telegram: 'html' })

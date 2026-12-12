@@ -150,12 +150,25 @@ fields = ["text/html"]
 cases = ["whitespace-only", "clipboard-fidelity", "headings-and-styles", "tables-gfm-and-html", "code-blocks-and-backticks", "blockquotes-nested", "signal-spoilers-valid", "telegram-rtf-unicode-and-tabs"]
 
 [[divergence]]
+id = "signal-list-indentation"
+title = "Preserve Signal list indentation after line breaks"
+rationale = """
+HTML collapses leading spaces after a break. Nonbreaking spaces keep nested
+items and continuation paragraphs indented. Plain text keeps ordinary spaces.
+"""
+targets = ["signal"]
+fields = ["text/signal"]
+cases = ["clipboard-fidelity", "lists-and-tasks"]
+
+[[divergence]]
 id = "task-list-checkbox-glyphs"
-title = "Visible checkbox glyphs for task lists in Rich Text, Slack, Teams, and Word"
+title = "Compact lists and visible checkboxes in Rich Text, Slack, Teams, and Word"
 rationale = """
 Rich text paste surfaces may strip `<input type="checkbox">`, removing the
 done/open state of GFM task items. A visible `☑` or `☐` glyph keeps that state
-and the single space before the item text. HTML Source keeps semantic inputs.
+and the single space before the item text. A list item with multiple paragraphs
+does not add paragraph margins to its siblings. HTML Source keeps semantic
+inputs and the source list's paragraph structure.
 """
 targets = ["rich-text", "slack-paste", "teams", "word"]
 fields = ["text/html"]

@@ -185,7 +185,7 @@ pub(crate) fn render_rich_html(
     destination: Option<Destination>,
     improved: bool,
 ) -> RichHtml {
-    let fragment = to_hast::to_html_tree(children);
+    let fragment = to_hast::to_html_tree(children, improved && destination.is_some());
     render_safe(
         fragment.children,
         source_url,

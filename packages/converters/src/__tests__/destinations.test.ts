@@ -11,6 +11,73 @@ const fixture = readFileSync(
 );
 
 describe('destination profiles', () => {
+  it.each(['discord', 'reddit'] as const)('preserves list structure on reparse in %s', (target) => {
+    for (const input of [
+      '- A\n\n  -\n  - B',
+      '- A\n\n  0. B',
+      '- A\n\n  1. B',
+      '- A\n\n  - B\n\n  tail\n\n- C',
+      '- A\n\n* B',
+      '1. A\n\n1) B',
+      '9. A\n\n   - x\n\n10. B\n\n    - y',
+      '- [x] **Prune**\n\n  - Roses\n\nDone.',
+    ]) {
+      const output = convertMarkdown(input, target).representations['text/plain'];
+      expect(convertMarkdown(output, 'rich-text').representations['text/html'], input).toEqual(
+        convertMarkdown(input, 'rich-text').representations['text/html'],
+      );
+    }
+    const blocks = 'Intro\n\n<div>Hello</div>\n\n<script>ignore</script>\n\n- A\n- B';
+    expect(convertMarkdown(blocks, target).representations['text/plain']).toBe(
+      'Intro\n\nHello\n\n- A\n- B',
+    );
+  });
+
+  it('preserves nested Signal indentation even with a spoiler fallback', () => {
+    const input = '- Parent\n\n  - One\n  - <span data-spoiler="true">private</span>';
+    const result = convertMarkdown(input, 'signal').representations;
+    expect(result['text/signal']).toContain('Parent<br>&nbsp;&nbsp;• One<br>&nbsp;&nbsp;• ');
+    expect(result['text/plain']).toBe('• Parent\n  • One\n  • [spoiler omitted]');
+  });
+
+  it.each(targets)('checks list layout, task state and numbering in $id', ({ id }) => {
+    const tight =
+      '- Water\n- [x] Prune\n  - Roses\n  - Herbs\n- [ ] Plant\n\n## Plan\n\n9. Dig\n10. Sow';
+    const loose =
+      '- Water\n\n- [x] Prune\n\n  - Roses\n\n  - Herbs\n\n- [ ] Plant\n\n## Plan\n\n9. Dig\n\n10. Sow';
+    const result = convertMarkdown(loose, id).representations;
+    if (id === 'html-source') {
+      expect(result['text/plain']).toContain('<p>Water</p>');
+      expect(result['text/plain']).toContain('<input type="checkbox"');
+      return;
+    }
+    expect(result).toEqual(convertMarkdown(tight, id).representations);
+    expect(result['text/plain']).toContain('\n\n9. Dig\n10. Sow');
+    const html = result['text/html'];
+    if (html && id !== 'telegram') {
+      expect(html).toContain('<li>Water</li>');
+      expect(html).toContain('☑ Prune\n<ul>');
+      expect(html).toContain('☐ Plant</li>');
+      expect(html).toContain('<ol start="9">');
+      expect(html).toContain('<h2>Plan</h2>');
+    }
+  });
+
+  it('keeps item paragraphs and required blanks before nested numbering', () => {
+    const source = '- One\n\n  Two\n\n- Three\n\n  9. Four\n\n  10. Five';
+    for (const target of ['discord', 'reddit'] as const) {
+      const output = convertMarkdown(source, target).representations['text/plain'];
+      expect(output).toContain('One\n\n  Two');
+      expect(output).toContain('Three\n\n  9. Four\n  10. Five');
+      expect(convertMarkdown(output, 'html-source').representations['text/plain']).toContain(
+        '<ol start="9">',
+      );
+    }
+    expect(convertMarkdown(source, 'word').representations['text/html']).toContain(
+      '<p>One</p>\n<p>Two</p>',
+    );
+  });
+
   it.each([
     ['teams', 'Teams', 'monospace'],
     ['word', 'Word', 'Consolas'],

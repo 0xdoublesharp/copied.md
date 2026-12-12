@@ -205,8 +205,7 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
       if (!value) continue;
       if (previous) {
         const tight =
-          item &&
-          (!item.spread || (telegram && previous.type === 'paragraph' && node.type === 'list'));
+          item && (!item.spread || (previous.type === 'paragraph' && node.type === 'list'));
         text += tight ? '\n' : '\n\n';
       }
       text += value;
@@ -249,7 +248,7 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
             const marker = node.ordered ? (node.start ?? 1) + index + '. ' : bullet;
             const task = item.checked == null ? '' : item.checked ? '[x] ' : '[ ] ';
             const [first, ...lines] = blocks(item.children, item).split('\n');
-            const indent = (telegram === 'html' ? '&nbsp;' : ' ').repeat(marker.length);
+            const indent = (html ? '&nbsp;' : ' ').repeat(marker.length);
             return (
               escape(marker) +
               task +

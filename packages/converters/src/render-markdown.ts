@@ -22,6 +22,8 @@ export function renderMarkdown(tree: Root, target: 'reddit' | 'discord'): string
       'footnoteReference',
       'footnoteDefinition',
       'heading',
+      'list',
+      'listItem',
       'table',
       'link',
       'image',
@@ -30,9 +32,45 @@ export function renderMarkdown(tree: Root, target: 'reddit' | 'discord'): string
       const index = position!;
       const siblings = (parent as Parent).children;
       switch (node.type) {
-        case 'html':
-          siblings[index] = { type: 'text', value: htmlText(node.value) };
+        case 'list':
+          node.spread = false;
+          break;
+        case 'listItem': {
+          // Neither an empty bullet nor an ordered start other than 1
+          // can interrupt a paragraph without a blank line.
+          const [label, nested] = node.children;
+          if (
+            node.children.length === 2 &&
+            label.type === 'paragraph' &&
+            nested.type === 'list' &&
+            nested.children[0].children.length > 0 &&
+            (nested.start == null || nested.start === 1)
+          )
+            node.spread = false;
+          break;
+        }
+        case 'html': {
+          const value = htmlText(node.value);
+          // A bare text node at the root makes remark join block siblings
+          // inline, which can swallow the following list or code fence.
+          if (
+            parent!.type === 'root' ||
+            parent!.type === 'listItem' ||
+            parent!.type === 'blockquote'
+          ) {
+            if (!value.trimEnd()) {
+              siblings.splice(index, 1);
+              return [SKIP, index];
+            }
+            siblings[index] = {
+              type: 'paragraph',
+              children: [{ type: 'text', value: value.trimEnd() }],
+            };
+          } else {
+            siblings[index] = { type: 'text', value };
+          }
           return [SKIP, index + 1];
+        }
         case 'footnoteReference':
           siblings[index] = { type: 'text', value: '[' + numbers.get(node.identifier) + ']' };
           return [SKIP, index + 1];

@@ -187,7 +187,7 @@ describe('Markdown fidelity', () => {
       '• First\n\n  Details\n  • Child\n\n  More details\n• Next',
     );
     expect(convertMarkdown(mixed, 'plain-text').representations['text/plain']).toBe(
-      '• First\n\n  Details\n\n  • Child\n\n  More details\n• Next',
+      '• First\n\n  Details\n  • Child\n\n  More details\n• Next',
     );
   });
 

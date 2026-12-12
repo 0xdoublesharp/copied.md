@@ -37,5 +37,8 @@ export function signalSpoilerFallback(html: string) {
     }
   }
   if (spoilerDepth === 0) visible += html.slice(cursor);
-  return { plain: htmlText(visible), malformed: malformed || spoilerDepth > 0 };
+  return {
+    plain: htmlText(visible.replaceAll('&nbsp;', ' ')),
+    malformed: malformed || spoilerDepth > 0,
+  };
 }

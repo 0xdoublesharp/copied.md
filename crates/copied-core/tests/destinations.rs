@@ -313,6 +313,83 @@ fn telegram_keeps_code_outside_emphasis_markers() {
 }
 
 #[test]
+fn paste_profiles_keep_simple_lists_compact_without_changing_html_source() {
+    let tight =
+        "- Water\n- [x] Prune\n  - Roses\n  - Herbs\n- [ ] Plant\n\n## Plan\n\n9. Dig\n10. Sow";
+    let loose = "- Water\n\n- [x] Prune\n\n  - Roses\n\n  - Herbs\n\n- [ ] Plant\n\n## Plan\n\n9. Dig\n\n10. Sow";
+    for target in TARGETS.iter().map(|def| def.id) {
+        let result = reps(loose, target);
+        if target == CopyTarget::HtmlSource {
+            assert!(result.plain.contains("<p>Water</p>"));
+            assert!(result.plain.contains("<input type=\"checkbox\""));
+            continue;
+        }
+        assert_eq!(result, reps(tight, target), "{target}");
+        assert!(result.plain.contains("\n\n9. Dig\n10. Sow"), "{target}");
+        if let Some(html) = result.html.filter(|_| target != CopyTarget::Telegram) {
+            assert!(html.contains("<li>Water</li>"), "{target}");
+            assert!(html.contains("☑ Prune\n<ul>"), "{target}");
+            assert!(html.contains("☐ Plant</li>"), "{target}");
+            assert!(html.contains("<ol start=\"9\">"), "{target}");
+            assert!(html.contains("<h2>Plan</h2>"), "{target}");
+        }
+    }
+}
+
+#[test]
+fn compact_lists_retain_paragraphs_and_nested_ordered_starts() {
+    let source = "- One\n\n  Two\n\n- Three\n\n  9. Four\n\n  10. Five";
+    for target in [CopyTarget::Discord, CopyTarget::Reddit] {
+        let output = plain(source, target);
+        assert!(output.contains("One\n\n  Two"), "{output}");
+        assert!(
+            output.contains("Three\n\n  9. Four\n  10. Five"),
+            "{output}"
+        );
+        assert!(plain(&output, CopyTarget::HtmlSource).contains("<ol start=\"9\">"));
+    }
+    assert!(html(source, CopyTarget::Word).contains("<p>One</p>\n<p>Two</p>"));
+}
+
+#[test]
+fn compact_markdown_preserves_list_structure_on_reparse() {
+    for source in [
+        "- A\n\n  -\n  - B",
+        "- A\n\n  0. B",
+        "- A\n\n  1. B",
+        "- A\n\n  - B\n\n  tail\n\n- C",
+        "- A\n\n* B",
+        "1. A\n\n1) B",
+        "9. A\n\n   - x\n\n10. B\n\n    - y",
+        "- [x] **Prune**\n\n  - Roses\n\nDone.",
+    ] {
+        for target in [CopyTarget::Discord, CopyTarget::Reddit] {
+            let output = plain(source, target);
+            assert_eq!(
+                html(&output, CopyTarget::RichText),
+                html(source, CopyTarget::RichText),
+                "{target} {source:?} -> {output:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn signal_indents_rich_lists_without_inserting_entities_in_plain_spoiler_fallback() {
+    let result = reps(
+        "- Parent\n\n  - One\n  - <span data-spoiler=\"true\">private</span>",
+        CopyTarget::Signal,
+    );
+    assert!(
+        result
+            .signal
+            .unwrap()
+            .contains("Parent<br>&nbsp;&nbsp;• One<br>&nbsp;&nbsp;• ")
+    );
+    assert_eq!(result.plain, "• Parent\n  • One\n  • [spoiler omitted]");
+}
+
+#[test]
 fn telegram_lists_keep_items_together_and_sections_apart() {
     let markdown = "## Portfolio\n\n- First\n- Second\n\n- [x] Done\n  - Nested\n  - More\n\n## Next\n\n9. Review\n10. Ship\n\n    Follow up.\n11. Verify\n\nEnd";
     let result = convert(markdown, CopyTarget::Telegram);
@@ -347,7 +424,7 @@ fn telegram_keeps_nested_lists_with_their_parent_in_loose_items() {
     );
     assert_eq!(
         plain(mixed, CopyTarget::PlainText),
-        "• First\n\n  Details\n\n  • Child\n\n  More details\n• Next"
+        "• First\n\n  Details\n  • Child\n\n  More details\n• Next"
     );
 }
 

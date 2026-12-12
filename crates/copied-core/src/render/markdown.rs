@@ -218,6 +218,15 @@ impl Prepare<'_> {
                     });
                 }
                 mut other => {
+                    if self.opts.improved {
+                        match &mut other {
+                            Node::List { spread, .. } => *spread = false,
+                            Node::ListItem {
+                                spread, children, ..
+                            } if can_tighten(children) => *spread = false,
+                            _ => {}
+                        }
+                    }
                     let flow = matches!(other, Node::Blockquote(_) | Node::ListItem { .. });
                     if let Some(children) = other.children_mut() {
                         let taken = std::mem::take(children);
@@ -233,6 +242,13 @@ impl Prepare<'_> {
         }
         out
     }
+}
+
+// Only a nonempty bullet or a list starting at 1 can interrupt a
+// paragraph. An empty dash can instead turn its label into a heading.
+fn can_tighten(children: &[Node]) -> bool {
+    matches!(children, [Node::Paragraph(_), Node::List { start: None | Some(1), children: items, .. }]
+        if matches!(items.first(), Some(Node::ListItem { children, .. }) if !children.is_empty()))
 }
 
 fn images_to_text(nodes: Vec<Node>) -> Vec<Node> {

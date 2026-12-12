@@ -422,7 +422,6 @@ impl Renderer {
                     BlockContext::ListItem { spread } => {
                         !spread
                             || (self.opts.improved
-                                && self.opts.telegram.is_some()
                                 && matches!(previous, Node::Paragraph(_))
                                 && matches!(node, Node::List { .. }))
                     }
@@ -561,7 +560,13 @@ impl Renderer {
                     && (line.starts_with("<pre>") || line.starts_with("<blockquote>"));
                 if !line.is_empty() && !block_line {
                     for _ in marker.chars() {
-                        rendered.push_str(if self.telegram_html() { "&nbsp;" } else { " " });
+                        rendered.push_str(
+                            if self.telegram_html() || (self.opts.signal && self.opts.improved) {
+                                "&nbsp;"
+                            } else {
+                                " "
+                            },
+                        );
                     }
                 }
                 rendered.push_str(line);
