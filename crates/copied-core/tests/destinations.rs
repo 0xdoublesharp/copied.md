@@ -37,6 +37,28 @@ fn codes(conversion: &MarkdownConversion) -> Vec<(DiagnosticCode, DiagnosticSeve
 // Every target.
 
 #[test]
+fn prepared_renders_match_fresh_conversions_in_any_order() {
+    for source in [
+        FIXTURE,
+        "[link](./page) ![pic](./img) [bad](file:x) 😀",
+        "a\u{fdd0}b\u{fdd2}c",
+        "x[^a]\n\n[^a]: y",
+    ] {
+        let options = ConversionOptions {
+            source_url: Some("https://example.org/docs/".into()),
+            decorative_unicode: true,
+        };
+        let doc = copied_core::PreparedMarkdown::new(source, options.clone());
+        for target in TARGETS.iter().chain(TARGETS.iter().rev()) {
+            assert_eq!(
+                doc.convert(target.id),
+                convert_markdown(source, target.id, &options)
+            );
+        }
+    }
+}
+
+#[test]
 fn every_target_produces_its_representations() {
     for definition in TARGETS {
         let result = convert(FIXTURE, definition.id);

@@ -420,19 +420,17 @@ fn clean_attrs(tag: &str, attrs: &[(String, String)]) -> Vec<(String, String)> {
     result
 }
 
-fn sanitize_children(nodes: Vec<HNode>, stack: &mut Vec<String>) -> Vec<HNode> {
+fn sanitize_children(nodes: Vec<HNode>, inside_table: bool) -> Vec<HNode> {
     let mut out = Vec::with_capacity(nodes.len());
     for node in nodes {
         match node {
             HNode::Text(text) => out.push(HNode::Text(text)),
             HNode::Element(element) => {
                 let name = element.name;
-                stack.push(name.clone());
-                let children = sanitize_children(element.children, stack);
-                stack.pop();
+                let children = sanitize_children(element.children, inside_table || name == "table");
                 let mut safe = TAG_NAMES.contains(&name.as_str());
                 if safe && TABLE_PARTS.contains(&name.as_str()) {
-                    safe = stack.iter().any(|open| open == "table");
+                    safe = inside_table;
                 }
                 if safe {
                     let attrs = clean_attrs(&name, &element.attrs);
@@ -453,7 +451,7 @@ fn sanitize_children(nodes: Vec<HNode>, stack: &mut Vec<String>) -> Vec<HNode> {
 
 /// Sanitizes a tree with the copied.md schema.
 pub(crate) fn sanitize(nodes: Vec<HNode>) -> Vec<HNode> {
-    sanitize_children(nodes, &mut Vec::new())
+    sanitize_children(nodes, false)
 }
 
 fn image_label(element: &HElement) -> String {
@@ -537,7 +535,9 @@ fn repair_fragments(nodes: &mut [HNode], ids: &std::collections::HashSet<String>
 pub(crate) fn repair_clobbered_fragments(nodes: &mut [HNode]) {
     let mut ids = std::collections::HashSet::new();
     collect_ids(nodes, &mut ids);
-    repair_fragments(nodes, &ids);
+    if !ids.is_empty() {
+        repair_fragments(nodes, &ids);
+    }
 }
 
 #[cfg(test)]

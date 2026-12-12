@@ -61,5 +61,9 @@ describe('Converter registry', () => {
       truncated: true,
     });
     expect(converter.convert('😀X').truncated).toBe(false);
+    expect(converter.convert('😀😀')).toMatchObject({
+      truncated: false,
+      payload: { 'text/plain': '😀😀' },
+    });
   });
 });

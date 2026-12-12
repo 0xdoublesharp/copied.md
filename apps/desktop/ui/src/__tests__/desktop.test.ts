@@ -440,12 +440,10 @@ describe('format picker', () => {
         { code: 'info', severity: 'info', message: 'Informational diagnostic' },
       ]);
     });
-    await vi.waitFor(() =>
-      expect(calls).toContainEqual([
-        'preview_markdown',
-        { markdown, target: 'rich-text', sourceUrl: null, decorativeUnicode: false },
-      ]),
-    );
+    expect(calls).toContainEqual([
+      'preview_markdown',
+      { markdown, target: 'rich-text', sourceUrl: null, decorativeUnicode: false },
+    ]);
     await key('ArrowRight');
     await vi.waitFor(() =>
       expect(root.querySelector('.preview-text')?.textContent).toBe('Hello team'),
@@ -502,6 +500,7 @@ describe('first-run welcome', () => {
     expect(root.querySelectorAll('.shortcut-keys kbd')).toHaveLength(3);
     expect(root.querySelector('.shortcut-keys kbd:last-child')?.textContent).toBe('C');
     button(root, 'Discord').click();
+    await settle();
     await vi.waitFor(() =>
       expect(root.querySelector('.preview-text')?.textContent).toBe('Converted text'),
     );

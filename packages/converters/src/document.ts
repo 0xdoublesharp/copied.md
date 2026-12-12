@@ -1,6 +1,6 @@
 import { fromHtml } from 'hast-util-from-html';
 import type { Element, Parent as HtmlParent } from 'hast';
-import type { Definition, Parent, Root } from 'mdast';
+import type { Definition, Heading, ListItem, Parent, Root, Text } from 'mdast';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
@@ -21,14 +21,71 @@ export function safeUrl(value: string, sourceUrl?: string): string | undefined {
   }
 }
 
+// Keep this intentionally narrow, like copied-core's simple_blocks. A single
+// ambiguous line sends the whole document through the normal GFM parser.
+export function simpleBlocks(markdown: string): Root | undefined {
+  const tree: Root = { type: 'root', children: [] };
+  let blank = true;
+  let marker: string | undefined;
+  for (const line of markdown.split(/\r?\n/)) {
+    if (!line) {
+      blank = true;
+      continue;
+    }
+    const match = /^(?:(#{1,6}|[-+*]|\d{1,9}\.) )?(\p{L}[\p{L}\p{N} .,!?'()-]*)$/u.exec(line);
+    if (!match || line.endsWith(' ') || /www\./i.test(line)) return;
+    const [, prefix, value] = match;
+    const children: Text[] = [{ type: 'text', value }];
+    if (!prefix) {
+      if (!blank) return;
+      tree.children.push({ type: 'paragraph', children });
+    } else if (prefix.startsWith('#')) {
+      tree.children.push({ type: 'heading', depth: prefix.length as Heading['depth'], children });
+    } else {
+      const last = tree.children.at(-1);
+      const bullet = prefix.slice(-1);
+      const item: ListItem = {
+        type: 'listItem',
+        spread: false,
+        checked: null,
+        children: [{ type: 'paragraph', children }],
+      };
+      if (last?.type === 'list') {
+        if (marker !== bullet) return;
+        last.spread ||= blank;
+        last.children.push(item);
+      } else {
+        const start = bullet === '.' ? Number.parseInt(prefix, 10) : null;
+        if (!blank && start !== null && prefix !== '1.') return;
+        marker = bullet;
+        tree.children.push({
+          type: 'list',
+          ordered: start !== null,
+          start,
+          spread: false,
+          children: [item],
+        });
+      }
+    }
+    blank = false;
+  }
+  return tree;
+}
+
 export function readMarkdown(markdown: string, sourceUrl?: string) {
+  const simple = simpleBlocks(markdown);
+  if (simple) return { tree: simple, diagnostics: [] };
   const tree = parser.parse(markdown);
   const definitions = new Map<string, Definition>();
   const diagnostics = new Map<Diagnostic['code'], Diagnostic>();
 
-  visit(tree, 'definition', (node) => {
-    if (!definitions.has(node.identifier)) definitions.set(node.identifier, node);
-  });
+  if (markdown.includes(']:')) {
+    visit(tree, 'definition', (node, index, parent) => {
+      if (!definitions.has(node.identifier)) definitions.set(node.identifier, node);
+      (parent as Parent).children.splice(index!, 1);
+      return [SKIP, index!];
+    });
+  }
 
   // Remark supplies a definition for reference nodes and a string alt for image nodes.
   visit(
@@ -68,10 +125,6 @@ export function readMarkdown(markdown: string, sourceUrl?: string) {
     },
   );
 
-  visit(tree, 'definition', (_node, index, parent) => {
-    (parent as Parent).children.splice(index!, 1);
-    return [SKIP, index!];
-  });
   return { tree, diagnostics: [...diagnostics.values()] };
 }
 
@@ -111,8 +164,13 @@ export function htmlNodeText(
 
 export function footnoteNumbers(tree: Root): Map<string, number> {
   const numbers = new Map<string, number>();
-  visit(tree, 'footnoteReference', (node) => {
-    if (!numbers.has(node.identifier)) numbers.set(node.identifier, numbers.size + 1);
-  });
+  function collect(parent: Parent) {
+    for (const node of parent.children) {
+      if ('children' in node) collect(node);
+      else if (node.type === 'footnoteReference' && !numbers.has(node.identifier))
+        numbers.set(node.identifier, numbers.size + 1);
+    }
+  }
+  collect(tree);
   return numbers;
 }

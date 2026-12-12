@@ -2,7 +2,7 @@ use copied_clipboard::{Board, Revision, WriteError};
 use copied_config::{ConfigV2, ShortcutCopyMode, resolve_shortcut_target, visible_formats};
 use copied_core::{
     ClipboardPayload, ConversionOptions, CopyTarget, CopyTargetDefinition, DiagnosticSeverity,
-    MarkdownConversion, convert_markdown, html_to_markdown,
+    MarkdownConversion, PreparedMarkdown, convert_markdown, html_to_markdown,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -105,7 +105,8 @@ pub struct CopyEngine<B: Board, P: PickerHost, N: Notifier> {
     pub next_op_id: u64,
     pub active: Option<ActiveSession>,
     last_source: Option<RecentSource>,
-    converter: Converter,
+    converter: Option<Converter>,
+    prepared_preview: Option<PreparedMarkdown>,
 }
 
 impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
@@ -118,13 +119,14 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
             next_op_id: 1,
             active: None,
             last_source: None,
-            converter: convert_markdown,
+            converter: None,
+            prepared_preview: None,
         }
     }
 
     #[must_use]
     pub fn with_converter(mut self, converter: Converter) -> Self {
-        self.converter = converter;
+        self.converter = Some(converter);
         self
     }
 
@@ -138,6 +140,19 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
 
     pub fn last_source(&self) -> Option<&RecentSource> {
         self.last_source.as_ref()
+    }
+
+    /// Reuse only the current picker's bounded source preview. Other panels
+    /// and requests for arbitrary Markdown use the one-shot converter.
+    pub fn preview(&mut self, markdown: &str, target: CopyTarget) -> Option<MarkdownConversion> {
+        let source = &self.active.as_ref()?.original_markdown;
+        if markdown != &source[..source.floor_char_boundary(SOURCE_PREVIEW_BYTES)] {
+            return None;
+        }
+        let prepared = self
+            .prepared_preview
+            .get_or_insert_with(|| PreparedMarkdown::new(markdown, ConversionOptions::default()));
+        Some(prepared.convert(target))
     }
 
     pub fn start_copy(
@@ -173,6 +188,7 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
                 target,
                 snapshot.revision,
                 !resolved.from_pin,
+                None,
             )?;
             self.present_warning(&copied);
             return Ok(CopyOutcome::Copied(copied));
@@ -180,12 +196,17 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
 
         let op_id = OpId(self.next_op_id);
         let next_op_id = op_id.0.checked_add(1).ok_or(EngineError::OpIdExhausted)?;
+        let prepared = (mode == ShortcutCopyMode::CopyAndPick
+            && self.converter.is_none()
+            && snapshot.text.len() <= SOURCE_PREVIEW_BYTES)
+            .then(|| PreparedMarkdown::new(&snapshot.text, ConversionOptions::default()));
         let (copied, suggested, expected_revision) = if mode == ShortcutCopyMode::CopyAndPick {
             let (summary, revision) = self.copy(
                 &snapshot.text,
                 target,
                 snapshot.revision,
                 !resolved.from_pin,
+                prepared.as_ref(),
             )?;
             (Some(summary), None, revision)
         } else {
@@ -195,6 +216,7 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
         let preview_end = snapshot.text.floor_char_boundary(SOURCE_PREVIEW_BYTES);
         let source_preview = Some(snapshot.text[..preview_end].to_owned());
         self.next_op_id = next_op_id;
+        self.prepared_preview = prepared;
         self.active = Some(ActiveSession {
             op_id,
             original_markdown: snapshot.text,
@@ -221,7 +243,7 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
         op_id: OpId,
         choice: Option<CopyTarget>,
     ) -> Result<CopyOutcome, EngineError> {
-        let session = self.close_picker(op_id)?;
+        let (session, prepared) = self.close_picker(op_id)?;
         let Some(target) = choice.filter(|&target| Some(target) != session.auto_copied) else {
             return Ok(CopyOutcome::Unchanged);
         };
@@ -230,6 +252,7 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
             target,
             session.expected_revision,
             true,
+            prepared.as_ref(),
         )?;
         self.present_warning(&copied);
         Ok(CopyOutcome::Copied(copied))
@@ -266,13 +289,21 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
         Ok(markdown)
     }
 
-    fn close_picker(&mut self, op_id: OpId) -> Result<ActiveSession, EngineError> {
+    fn close_picker(
+        &mut self,
+        op_id: OpId,
+    ) -> Result<(ActiveSession, Option<PreparedMarkdown>), EngineError> {
         let session = self
             .active
             .take_if(|session| session.op_id == op_id)
             .ok_or(EngineError::StaleOpId)?;
         self.picker.close(op_id);
-        Ok(session)
+        // A truncated preview must never become the full clipboard payload.
+        let prepared = self
+            .prepared_preview
+            .take()
+            .filter(|_| session.original_markdown.len() <= SOURCE_PREVIEW_BYTES);
+        Ok((session, prepared))
     }
 
     fn copy(
@@ -281,8 +312,16 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
         target: CopyTarget,
         expected_revision: Revision,
         remember_target: bool,
+        prepared: Option<&PreparedMarkdown>,
     ) -> Result<(CopiedSummary, Revision), EngineError> {
-        let conversion = (self.converter)(original, target, &ConversionOptions::default());
+        let conversion = match (self.converter, prepared) {
+            (None, Some(document)) => document.convert(target),
+            (converter, _) => converter.unwrap_or(convert_markdown)(
+                original,
+                target,
+                &ConversionOptions::default(),
+            ),
+        };
         let revision = self.write(
             original,
             target,

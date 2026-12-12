@@ -54,11 +54,11 @@ export abstract class BaseConverter implements PlatformConverter {
       payload['text/html'] = this.normalizeHtmlOutput(sanitizeHtmlFragment(payload['text/html']));
     }
 
-    const plainText = payload['text/plain'];
-    const plainCodePoints = Array.from(plainText);
-    const truncated = this.maxLength != null && plainCodePoints.length > this.maxLength;
-    if (truncated) {
-      payload['text/plain'] = plainCodePoints.slice(0, this.maxLength!).join('');
+    let truncated = false;
+    if (this.maxLength != null && normalizedPlainText.length > this.maxLength) {
+      const plainCodePoints = Array.from(normalizedPlainText);
+      truncated = plainCodePoints.length > this.maxLength;
+      if (truncated) payload['text/plain'] = plainCodePoints.slice(0, this.maxLength).join('');
     }
     return {
       payload,

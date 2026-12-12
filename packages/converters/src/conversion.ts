@@ -65,10 +65,38 @@ export function convertMarkdown(
   target: CopyTarget,
   options: ConversionOptions = {},
 ): MarkdownConversion {
+  return render(markdown, target, options);
+}
+
+/** Parse once for a single editor value. No clipboard data is cached globally. */
+export function prepareMarkdown(markdown: string, options: ConversionOptions = {}) {
+  const settings = { ...options };
+  const document = readMarkdown(markdown, settings.sourceUrl);
+  return {
+    convert(target: CopyTarget) {
+      return render(markdown, target, settings, document);
+    },
+  };
+}
+
+function render(
+  markdown: string,
+  target: CopyTarget,
+  options: ConversionOptions,
+  prepared?: ReturnType<typeof readMarkdown>,
+): MarkdownConversion {
   const profile = targets.find((item) => item.id === target);
   if (!profile) throw new RangeError('Unknown copy target: ' + target);
-  const { tree, diagnostics } = readMarkdown(markdown, options.sourceUrl);
+  const document = prepared ?? readMarkdown(markdown, options.sourceUrl);
   const markdownTarget = target === 'discord' || target === 'reddit';
+  // The Markdown serializer and spoiler masking rewrite nodes in place.
+  const tree =
+    prepared && (markdownTarget || target === 'telegram')
+      ? structuredClone(document.tree)
+      : document.tree;
+  const diagnostics = prepared
+    ? document.diagnostics.map((diagnostic) => ({ ...diagnostic }))
+    : document.diagnostics;
   if (markdownTarget || target === 'telegram') {
     const severity = omitChatSpoilers(tree, markdown);
     if (severity) {
@@ -82,17 +110,20 @@ export function convertMarkdown(
       });
     }
   }
-  const plain = markdownTarget
-    ? renderMarkdown(tree, target)
-    : renderText(tree, {
-        slackApi: target === 'slack-api',
-        slackPaste: target === 'slack-paste',
-        whatsapp: target === 'whatsapp',
-        decorativeUnicode:
-          options.decorativeUnicode &&
-          (target === 'facebook' || target === 'twitter' || target === 'telegram'),
-        telegram: target === 'telegram' ? 'plain' : undefined,
-      });
+  const plain =
+    target === 'html-source'
+      ? ''
+      : markdownTarget
+        ? renderMarkdown(tree, target)
+        : renderText(tree, {
+            slackApi: target === 'slack-api',
+            slackPaste: target === 'slack-paste',
+            whatsapp: target === 'whatsapp',
+            decorativeUnicode:
+              options.decorativeUnicode &&
+              (target === 'facebook' || target === 'twitter' || target === 'telegram'),
+            telegram: target === 'telegram' ? 'plain' : undefined,
+          });
   const representations: ClipboardPayload = { 'text/plain': plain };
   if (target === 'telegram' && plain) {
     representations['text/rtf'] = renderText(tree, { telegram: 'rtf' });
@@ -123,7 +154,7 @@ export function convertMarkdown(
     if (target === 'html-source') representations['text/plain'] = html;
     else representations['text/html'] = html;
   }
-  if (profile.rich || target === 'html-source') {
+  if ((profile.rich || target === 'html-source') && markdown.includes('![')) {
     let hasImages = false;
     visit(tree, 'image', () => {
       hasImages = true;
@@ -153,10 +184,18 @@ export function convertMarkdown(
     representations,
     metrics: {
       sourceCodeUnits: markdown.length,
-      outputLength: weighted ?? Array.from(output).length,
+      outputLength: weighted ?? codePointLength(output),
       unit: weighted === undefined ? 'code-points' : 'x-weighted-characters',
       ...(weighted !== undefined ? { limit: 280 } : {}),
     },
     diagnostics,
   };
+}
+
+function codePointLength(text: string): number {
+  // A valid surrogate pair occupies two UTF-16 units but one code point.
+  let length = text.length;
+  const pair = /[\uD800-\uDBFF][\uDC00-\uDFFF]/g;
+  while (pair.test(text)) length--;
+  return length;
 }

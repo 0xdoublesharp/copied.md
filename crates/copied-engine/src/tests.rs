@@ -84,6 +84,45 @@ fn opened(outcome: &CopyOutcome) -> OpId {
 }
 
 #[test]
+fn previews_are_scoped_to_the_picker_and_truncated_previews_never_replace_the_source() {
+    let mut engine = engine(FakeBoard::with_text(SOURCE));
+    assert!(engine.preview(SOURCE, DEFAULT).is_none());
+    let op_id = opened(
+        &engine
+            .start_copy(ShortcutCopyMode::CopyAndPick, None)
+            .unwrap(),
+    );
+    assert!(engine.prepared_preview.is_some());
+    assert!(engine.preview("unrelated", OTHER).is_none());
+    for target in [DEFAULT, OTHER] {
+        assert_eq!(
+            engine.preview(SOURCE, target).unwrap(),
+            convert_markdown(SOURCE, target, &ConversionOptions::default())
+        );
+    }
+    engine.handle_picker_choice(op_id, Some(OTHER)).unwrap();
+    assert!(engine.prepared_preview.is_none());
+    assert_eq!(engine.board.read_text().unwrap().text, "hello");
+
+    let prefix = "a".repeat(SOURCE_PREVIEW_BYTES - 1);
+    let full = format!("{prefix}é tail");
+    engine.board.external_copy(&full);
+    let op_id = opened(&engine.start_copy(ShortcutCopyMode::Picker, None).unwrap());
+    assert!(engine.prepared_preview.is_none());
+    assert_eq!(
+        engine
+            .preview(&prefix, OTHER)
+            .unwrap()
+            .representations
+            .plain,
+        prefix
+    );
+    engine.handle_picker_choice(op_id, Some(OTHER)).unwrap();
+    assert!(engine.prepared_preview.is_none());
+    assert_eq!(engine.board.read_text().unwrap().text, full);
+}
+
+#[test]
 fn picker_uses_pin_to_select_and_commits_only_after_choice() {
     let mut engine = engine(FakeBoard::with_text(SOURCE));
     engine.config.shortcut_mode = ShortcutCopyMode::Picker;

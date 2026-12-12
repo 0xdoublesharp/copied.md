@@ -291,12 +291,13 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
   }
 
   const definitions = new Map<number, string>();
-  visit(tree, 'footnoteDefinition', (node) => {
-    const number = notes.get(node.identifier);
-    if (number !== undefined && !definitions.has(number)) {
-      definitions.set(number, '[' + number + '] ' + blocks(node.children));
-    }
-  });
+  if (notes.size)
+    visit(tree, 'footnoteDefinition', (node) => {
+      const number = notes.get(node.identifier);
+      if (number !== undefined && !definitions.has(number)) {
+        definitions.set(number, '[' + number + '] ' + blocks(node.children));
+      }
+    });
   const text = [
     blocks(tree.children),
     ...[...definitions].sort(([a], [b]) => a - b).map(([, value]) => value),

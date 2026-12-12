@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { fromHtml } from 'hast-util-from-html';
 import { visit } from 'unist-util-visit';
 import { describe, expect, it } from 'vitest';
-import { convertMarkdown, targets } from '../conversion';
+import { convertMarkdown, prepareMarkdown, targets } from '../conversion';
 
 const fixture = readFileSync(
   fileURLToPath(new URL('./fixtures/clipboard-fidelity.md', import.meta.url)),
@@ -11,6 +11,34 @@ const fixture = readFileSync(
 );
 
 describe('destination profiles', () => {
+  it('separates pasted task markers from formatted or unspaced labels', () => {
+    const source =
+      '<p><input type="checkbox" checked><strong>Done</strong></p>\n' +
+      '<p><input type="checkbox">Open</p>\n<p><input type="checkbox"></p>';
+    expect(convertMarkdown(source, 'rich-text').representations['text/html']).toBe(
+      '<p>☑ <strong>Done</strong></p>\n<p>☐ Open</p>\n<p>☐</p>',
+    );
+  });
+
+  it('renders every format without mutating the shared document, options or diagnostics', () => {
+    const source =
+      fixture + '\n\n##### Detail\n\n[bad](custom:bad) [page](./path) ![alt](./icon) 🧑🏽‍💻';
+    const options = { sourceUrl: 'https://example.org/', decorativeUnicode: true };
+    const prepared = prepareMarkdown(source, options);
+    const original = { ...options };
+    options.sourceUrl = 'https://changed.example/';
+    for (const { id } of [...targets, ...[...targets].reverse()]) {
+      const result = prepared.convert(id);
+      expect(result).toEqual(convertMarkdown(source, id, original));
+      result.diagnostics[0].message = 'changed';
+    }
+  });
+
+  it('counts mixed Unicode and unpaired surrogates without dropping text', () => {
+    const text = '😀\ud800x\udc00😃';
+    expect(convertMarkdown(text, 'plain-text').metrics.outputLength).toBe(5);
+  });
+
   it.each(['discord', 'reddit'] as const)('preserves list structure on reparse in %s', (target) => {
     for (const input of [
       '- A\n\n  -\n  - B',

@@ -33,10 +33,104 @@ fn limit_diagnostic(limit: limits::Limit) -> Diagnostic {
     }
 }
 
+/// Plain messages, headings and flat lists need no inline tokenization. Accept
+/// only unambiguous lines and fall back for the entire document on any doubt.
+fn simple_blocks(markdown: &str) -> Option<Vec<Node>> {
+    let mut blocks = Vec::new();
+    let mut blank = true;
+    let mut marker = None;
+    for line in markdown.lines() {
+        if line.is_empty() {
+            blank = true;
+            continue;
+        }
+        let (prefix, value) = match line.split_once(' ') {
+            Some((prefix, value)) if !line.starts_with(char::is_alphabetic) => (prefix, value),
+            _ => ("", line),
+        };
+        // Exclude links (including GFM autolinks), indentation, character
+        // references, delimiters, trailing whitespace and control characters.
+        if !value.starts_with(char::is_alphabetic)
+            || value.ends_with(' ')
+            || !value
+                .chars()
+                .all(|ch| ch.is_alphanumeric() || " .,!?'-()".contains(ch))
+            || value
+                .as_bytes()
+                .windows(4)
+                .any(|w| w.eq_ignore_ascii_case(b"www."))
+        {
+            return None;
+        }
+        let text = vec![Node::Text(value.to_owned())];
+        if prefix.is_empty() {
+            if !blank {
+                return None;
+            }
+            blocks.push(Node::Paragraph(text));
+            marker = None;
+        } else if prefix.starts_with('#') {
+            if prefix.len() > 6 || !prefix.bytes().all(|b| b == b'#') {
+                return None;
+            }
+            blocks.push(Node::Heading {
+                depth: u8::try_from(prefix.len()).ok()?,
+                children: text,
+            });
+            marker = None;
+        } else {
+            let (bullet, start) = match prefix {
+                "-" | "*" | "+" => (prefix, None),
+                _ => {
+                    let digits = prefix.strip_suffix('.')?;
+                    if digits.len() > 9 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                        return None;
+                    }
+                    (".", Some(digits.parse().ok()?))
+                }
+            };
+            let item = Node::ListItem {
+                spread: false,
+                checked: None,
+                children: vec![Node::Paragraph(text)],
+            };
+            if let Some(Node::List {
+                children, spread, ..
+            }) = blocks.last_mut()
+            {
+                if marker != Some(bullet) {
+                    return None;
+                }
+                *spread |= blank;
+                children.push(item);
+            } else {
+                if !blank && start.is_some() && prefix != "1." {
+                    return None;
+                }
+                marker = Some(bullet);
+                blocks.push(Node::List {
+                    ordered: start.is_some(),
+                    start,
+                    spread: false,
+                    children: vec![item],
+                });
+            }
+        }
+        blank = false;
+    }
+    Some(blocks)
+}
+
 /// Parses GFM Markdown, resolving references and validating destinations.
 pub(crate) fn read_markdown(markdown: &str, source_url: Option<&str>) -> Document {
     let limit = limits::check(markdown);
     let parsed = if limit.is_none() {
+        if let Some(children) = simple_blocks(markdown) {
+            return Document {
+                children,
+                diagnostics: Vec::new(),
+            };
+        }
         // micromark's preprocessing replaces U+0000 with U+FFFD.
         let source = if markdown.contains('\0') {
             Cow::Owned(markdown.replace('\0', "\u{FFFD}"))
@@ -46,7 +140,7 @@ pub(crate) fn read_markdown(markdown: &str, source_url: Option<&str>) -> Documen
         to_mdast(&source, &ParseOptions::gfm())
             .ok()
             .filter(|tree| ast::mdast_depth(tree) <= limits::MAX_NESTING_DEPTH * 2)
-            .map(|tree| ast::root_children(&tree))
+            .map(ast::root_children)
     } else {
         None
     };
@@ -236,6 +330,68 @@ pub(crate) fn has_images(nodes: &[Node]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn simple_block_boundaries_match_gfm() {
+        let lines = [
+            "Note", "## Note", "- A", "* B", "+ C", "0. D", "1. E", "01. F", "10. G",
+        ];
+        for left in lines {
+            for right in lines {
+                for separator in ["\n", "\n\n", "\n\n\n"] {
+                    let source = format!("{left}{separator}{right}");
+                    if let Some(fast) = simple_blocks(&source) {
+                        let parsed = to_mdast(&source, &ParseOptions::gfm()).unwrap();
+                        assert_eq!(fast, ast::root_children(parsed), "{source:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn simple_blocks_agree_with_gfm_and_defer_ambiguous_inputs() {
+        for source in [
+            "",
+            "\n",
+            "Hello, world!\r\n",
+            "Café 東京\n\nAnother paragraph",
+            "# Heading\n\n- First.\n\n- Second\n\n## Next\n\n9. Read\n10. Go",
+            "Intro\n* One\n* Two",
+            "+ A\n\n+ B\n\nDone",
+            "Intro\n1. One\n2. Two",
+            "0. First\n002. Next",
+            "### Title\n- Ready\n- Set\n- Go\n",
+        ] {
+            let full = ast::root_children(to_mdast(source, &ParseOptions::gfm()).unwrap());
+            assert_eq!(simple_blocks(source).unwrap(), full, "{source:?}");
+        }
+        for source in [
+            "Line\nbreak",
+            "a  \nb",
+            "www.example.org",
+            "See WWW.Example.com",
+            "a@b.com",
+            "http://x.org",
+            "# Header #",
+            "####### Title",
+            "\u{feff}BOM",
+            "- [x] done",
+            "- A\n  - B",
+            "* A\n- B",
+            "Intro\n9. Not a list",
+            "Intro\n01. Not a list",
+            "a &amp; b",
+            "1234567890. Too long",
+            "# A\n\n<div>html</div>",
+            "~~strike~~",
+            "    pre",
+            "Hello\0",
+            "a\n---",
+        ] {
+            assert!(simple_blocks(source).is_none(), "{source:?}");
+        }
+    }
 
     #[test]
     fn resolves_references_first_definition_wins() {

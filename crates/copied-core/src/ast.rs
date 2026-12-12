@@ -188,72 +188,72 @@ fn item_spread(item: &mdast::ListItem) -> bool {
     )
 }
 
-fn convert_all(nodes: &[mdast::Node]) -> Vec<Node> {
-    nodes.iter().filter_map(convert).collect()
+fn convert_all(nodes: Vec<mdast::Node>) -> Vec<Node> {
+    nodes.into_iter().filter_map(convert).collect()
 }
 
 /// Converts a `markdown-rs` node into the internal representation.
-pub(crate) fn convert(node: &mdast::Node) -> Option<Node> {
+fn convert(node: mdast::Node) -> Option<Node> {
     Some(match node {
-        mdast::Node::Paragraph(n) => Node::Paragraph(convert_all(&n.children)),
+        mdast::Node::Paragraph(n) => Node::Paragraph(convert_all(n.children)),
         mdast::Node::Heading(n) => Node::Heading {
             depth: n.depth,
-            children: convert_all(&n.children),
+            children: convert_all(n.children),
         },
         mdast::Node::ThematicBreak(_) => Node::ThematicBreak,
-        mdast::Node::Blockquote(n) => Node::Blockquote(convert_all(&n.children)),
+        mdast::Node::Blockquote(n) => Node::Blockquote(convert_all(n.children)),
         mdast::Node::List(n) => Node::List {
             ordered: n.ordered,
             start: n.start,
             spread: n.spread,
-            children: convert_all(&n.children),
+            children: convert_all(n.children),
         },
         mdast::Node::ListItem(n) => Node::ListItem {
-            spread: item_spread(n),
+            spread: item_spread(&n),
             checked: n.checked,
-            children: convert_all(&n.children),
+            children: convert_all(n.children),
         },
-        mdast::Node::Html(n) => Node::Html(n.value.clone()),
+        mdast::Node::Html(n) => Node::Html(n.value),
         mdast::Node::Code(n) => Node::Code {
-            value: n.value.clone(),
-            lang: n.lang.clone(),
-            meta: n.meta.clone(),
+            value: n.value,
+            lang: n.lang,
+            meta: n.meta,
         },
         mdast::Node::Definition(n) => Node::Definition {
-            identifier: n.identifier.clone(),
-            url: n.url.clone(),
-            title: n.title.clone(),
+            identifier: n.identifier,
+            url: n.url,
+            title: n.title,
         },
-        mdast::Node::Text(n) => Node::Text(n.value.clone()),
-        mdast::Node::Emphasis(n) => Node::Emphasis(convert_all(&n.children)),
-        mdast::Node::Strong(n) => Node::Strong(convert_all(&n.children)),
-        mdast::Node::Delete(n) => Node::Delete(convert_all(&n.children)),
-        mdast::Node::InlineCode(n) => Node::InlineCode(n.value.clone()),
+        mdast::Node::Text(n) => Node::Text(n.value),
+        mdast::Node::Emphasis(n) => Node::Emphasis(convert_all(n.children)),
+        mdast::Node::Strong(n) => Node::Strong(convert_all(n.children)),
+        mdast::Node::Delete(n) => Node::Delete(convert_all(n.children)),
+        mdast::Node::InlineCode(n) => Node::InlineCode(n.value),
         mdast::Node::Break(_) => Node::Break,
         mdast::Node::Link(n) => Node::Link {
-            url: n.url.clone(),
-            title: n.title.clone(),
-            children: convert_all(&n.children),
+            url: n.url,
+            title: n.title,
+            children: convert_all(n.children),
         },
         mdast::Node::Image(n) => Node::Image {
-            url: n.url.clone(),
-            title: n.title.clone(),
-            alt: n.alt.clone(),
+            url: n.url,
+            title: n.title,
+            alt: n.alt,
         },
         mdast::Node::LinkReference(n) => Node::LinkReference {
-            identifier: n.identifier.clone(),
-            children: convert_all(&n.children),
+            identifier: n.identifier,
+            children: convert_all(n.children),
         },
         mdast::Node::ImageReference(n) => Node::ImageReference {
-            identifier: n.identifier.clone(),
-            alt: n.alt.clone(),
+            identifier: n.identifier,
+            alt: n.alt,
         },
         mdast::Node::FootnoteDefinition(n) => Node::FootnoteDefinition {
-            identifier: n.identifier.clone(),
-            children: convert_all(&n.children),
+            identifier: n.identifier,
+            children: convert_all(n.children),
         },
         mdast::Node::FootnoteReference(n) => Node::FootnoteReference {
-            identifier: n.identifier.clone(),
+            identifier: n.identifier,
         },
         mdast::Node::Table(n) => Node::Table {
             align: n
@@ -266,19 +266,20 @@ pub(crate) fn convert(node: &mdast::Node) -> Option<Node> {
                     mdast::AlignKind::None => Align::None,
                 })
                 .collect(),
-            children: convert_all(&n.children),
+            children: convert_all(n.children),
         },
-        mdast::Node::TableRow(n) => Node::TableRow(convert_all(&n.children)),
-        mdast::Node::TableCell(n) => Node::TableCell(convert_all(&n.children)),
+        mdast::Node::TableRow(n) => Node::TableRow(convert_all(n.children)),
+        mdast::Node::TableCell(n) => Node::TableCell(convert_all(n.children)),
         _ => return None,
     })
 }
 
-/// Parses a document root.
-pub(crate) fn root_children(node: &mdast::Node) -> Vec<Node> {
-    node.children()
-        .map(|children| convert_all(children))
-        .unwrap_or_default()
+/// Move owned strings from the parser into the smaller rendering tree.
+pub(crate) fn root_children(node: mdast::Node) -> Vec<Node> {
+    match node {
+        mdast::Node::Root(root) => convert_all(root.children),
+        _ => Vec::new(),
+    }
 }
 
 #[cfg(test)]
@@ -301,8 +302,8 @@ mod tests {
             value: String::new(),
             position: None,
         });
-        assert_eq!(convert(&yaml), None);
-        assert_eq!(root_children(&yaml), Vec::new());
+        assert_eq!(convert(yaml.clone()), None);
+        assert_eq!(root_children(yaml), Vec::new());
         assert_eq!(
             mdast_depth(&markdown::to_mdast("*a*", &markdown::ParseOptions::gfm()).unwrap()),
             4

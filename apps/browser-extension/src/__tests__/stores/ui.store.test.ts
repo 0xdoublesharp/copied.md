@@ -55,6 +55,23 @@ describe('useUiStore', () => {
     expect(store.previewText).toContain('<strong>hello</strong>');
   });
 
+  it('keeps target-specific changes out of other previews and invalidates changed sources', () => {
+    const store = useUiStore();
+    store.inputMarkdown = '##### Read [the notes](./notes)';
+    store.sourceUrl = 'https://example.org/';
+    store.selectPlatform('discord');
+    expect(store.previewText).toBe('### Read [the notes](https://example.org/notes)');
+    store.selectPlatform('reddit');
+    expect(store.previewText).toBe('##### Read [the notes](https://example.org/notes)');
+    store.sourceUrl = 'https://new.example/';
+    expect(store.previewText).toContain('https://new.example/notes');
+    store.inputMarkdown = '**Hi**';
+    store.selectPlatform('facebook');
+    expect(store.previewText).toBe('Hi');
+    store.decorativeUnicode = true;
+    expect(store.previewText).not.toBe('Hi');
+  });
+
   it('does not truncate for Twitter', () => {
     const store = useUiStore();
     store.inputMarkdown = '**' + 'A'.repeat(300) + '**';

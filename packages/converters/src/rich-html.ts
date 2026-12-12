@@ -1,5 +1,5 @@
 import { fromHtml } from 'hast-util-from-html';
-import type { Root as HtmlRoot } from 'hast';
+import type { Element, Root as HtmlRoot } from 'hast';
 import type { ListItem, Root } from 'mdast';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
@@ -99,6 +99,9 @@ function renderSafeHtml(tree: HtmlRoot, sourceUrl?: string, destination?: Destin
 
   const clean = sanitizer.runSync(tree) as HtmlRoot;
   const ids = new Set<string>();
+  const fragments: Element[] = [];
+  const styles =
+    destination === 'teams' || destination === 'word' ? destinationStyles[destination] : undefined;
   visit(clean, 'element', (node, index, parent) => {
     // Rich paste clients often strip checkbox controls entirely.
     if (destination && node.tagName === 'input') {
@@ -110,14 +113,15 @@ function renderSafeHtml(tree: HtmlRoot, sourceUrl?: string, destination?: Destin
       };
     }
     if (typeof node.properties.id === 'string') ids.add(node.properties.id);
-  });
-  visit(clean, 'element', (node) => {
     const href = node.properties.href;
-    if (typeof href !== 'string' || !href.startsWith('#')) return;
-    const fragment = href.slice(1);
+    if (typeof href === 'string' && href.startsWith('#')) fragments.push(node);
+    if (styles && Object.hasOwn(styles, node.tagName)) node.properties.style = styles[node.tagName];
+  });
+  for (const node of fragments) {
+    const fragment = String(node.properties.href).slice(1);
     const prefixed = schema.clobberPrefix! + fragment;
     if (!ids.has(fragment) && ids.has(prefixed)) node.properties.href = '#' + prefixed;
-  });
+  }
   if (destination === 'slack-paste') {
     visit(clean, { type: 'element', tagName: 'table' }, (table, index, parent) => {
       parent!.children[index!] = {
@@ -134,11 +138,6 @@ function renderSafeHtml(tree: HtmlRoot, sourceUrl?: string, destination?: Destin
         ],
       };
       return [SKIP, index! + 1];
-    });
-  } else if (destination === 'teams' || destination === 'word') {
-    const styles = destinationStyles[destination];
-    visit(clean, 'element', (node) => {
-      if (Object.hasOwn(styles, node.tagName)) node.properties.style = styles[node.tagName];
     });
   }
   return sanitizer.stringify(clean);

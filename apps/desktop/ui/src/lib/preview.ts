@@ -15,14 +15,15 @@ export function useMarkdownPreview(
 
   watch(
     [source, target, () => operation?.()],
-    ([markdown, target, opId], [previousSource, , previousOpId], onCleanup) => {
+    ([markdown, target, opId], [previousSource, previousTarget, previousOpId], onCleanup) => {
       const request = ++generation;
-      if (markdown !== previousSource || opId !== previousOpId) previews.clear();
+      const newSource = markdown !== previousSource || opId !== previousOpId;
+      if (newSource) previews.clear();
       result.value = target && previews.get(target);
       failed.value = false;
       if (markdown == null || !target || result.value) return;
 
-      const timer = window.setTimeout(async () => {
+      const update = async () => {
         try {
           const conversion = await api.preview(markdown, target, null, false);
           if (request === generation) {
@@ -32,7 +33,12 @@ export function useMarkdownPreview(
         } catch {
           if (request === generation) failed.value = true;
         }
-      }, 50);
+      };
+      // Show the first preview immediately. Coalesce rapid pointer and key
+      // changes within one frame before issuing another IPC request.
+      let timer: number | undefined;
+      if (newSource || !previousTarget || !operation) void update();
+      else timer = window.setTimeout(update, 16);
       onCleanup(() => {
         ++generation;
         window.clearTimeout(timer);

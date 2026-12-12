@@ -1,6 +1,6 @@
 //! `convertMarkdown` (`conversion.ts`).
 
-use crate::document::{has_images, read_markdown};
+use crate::document::{Document, has_images, read_markdown};
 use crate::html::{Destination, render_rich_html};
 use crate::render::markdown::{Flavor, MarkdownOptions, render_markdown};
 use crate::render::spoilers::{self, Surface, neutralize, signal_spoiler_fallback};
@@ -36,30 +36,90 @@ fn spoiler_diagnostic(malformed: bool, app: &str) -> Diagnostic {
     }
 }
 
-/// Converts Markdown for `target`. `improved` selects the greenfield behavior;
-/// `false` reproduces `ts-oracle-v1` byte for byte.
-#[allow(clippy::too_many_lines)]
+fn uses_spoilers(target: CopyTarget) -> bool {
+    matches!(
+        target,
+        CopyTarget::Telegram | CopyTarget::Discord | CopyTarget::Reddit
+    )
+}
+
+/// A single source and its resolved links, reusable while a picker is open.
+/// Each render produces its own diagnostics and clipboard representations.
+#[derive(Debug)]
+pub struct PreparedMarkdown {
+    document: Document,
+    neutralized: Option<Document>,
+    source_code_units: usize,
+    options: ConversionOptions,
+}
+
+impl PreparedMarkdown {
+    pub fn new(markdown: &str, options: ConversionOptions) -> Self {
+        let source_url = options.source_url.as_deref();
+        // Only sources containing literal private markers need a second tree.
+        let neutralized = match neutralize(markdown) {
+            std::borrow::Cow::Owned(source) => Some(read_markdown(&source, source_url)),
+            std::borrow::Cow::Borrowed(_) => None,
+        };
+        Self {
+            document: read_markdown(markdown, source_url),
+            neutralized,
+            source_code_units: markdown.encode_utf16().count(),
+            options,
+        }
+    }
+
+    pub fn convert(&self, target: CopyTarget) -> MarkdownConversion {
+        let document = if uses_spoilers(target) {
+            self.neutralized.as_ref().unwrap_or(&self.document)
+        } else {
+            &self.document
+        };
+        render(
+            document,
+            self.source_code_units,
+            target,
+            &self.options,
+            true,
+        )
+    }
+}
+
+/// One-shot calls only parse the representation their destination needs.
 pub(crate) fn convert(
     markdown: &str,
     target: CopyTarget,
     options: &ConversionOptions,
     improved: bool,
 ) -> MarkdownConversion {
-    let definition = target.definition();
-    let spoiler_target = improved
-        && matches!(
-            target,
-            CopyTarget::Telegram | CopyTarget::Discord | CopyTarget::Reddit
-        );
-    let source = if spoiler_target {
+    let source = if improved && uses_spoilers(target) {
         neutralize(markdown)
     } else {
         std::borrow::Cow::Borrowed(markdown)
     };
+    let document = read_markdown(&source, options.source_url.as_deref());
+    render(
+        &document,
+        markdown.encode_utf16().count(),
+        target,
+        options,
+        improved,
+    )
+}
+
+#[allow(clippy::too_many_lines)]
+fn render(
+    document: &Document,
+    source_code_units: usize,
+    target: CopyTarget,
+    options: &ConversionOptions,
+    improved: bool,
+) -> MarkdownConversion {
+    let definition = target.definition();
+    let spoiler_target = improved && uses_spoilers(target);
     let source_url = options.source_url.as_deref();
-    let document = read_markdown(&source, source_url);
     let children = &document.children;
-    let mut diagnostics = document.diagnostics;
+    let mut diagnostics = document.diagnostics.clone();
     let telegram_markdown =
         improved && target == CopyTarget::Telegram && !options.decorative_unicode;
 
@@ -236,7 +296,7 @@ pub(crate) fn convert(
         schema_version: 1,
         target,
         metrics: ConversionMetrics {
-            source_code_units: markdown.encode_utf16().count(),
+            source_code_units,
             output_length: weighted.unwrap_or_else(|| output.chars().count()),
             unit: if weighted.is_some() {
                 MetricUnit::XWeightedCharacters

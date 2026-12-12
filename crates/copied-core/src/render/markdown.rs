@@ -218,15 +218,6 @@ impl Prepare<'_> {
                     });
                 }
                 mut other => {
-                    if self.opts.improved {
-                        match &mut other {
-                            Node::List { spread, .. } => *spread = false,
-                            Node::ListItem {
-                                spread, children, ..
-                            } if can_tighten(children) => *spread = false,
-                            _ => {}
-                        }
-                    }
                     let flow = matches!(other, Node::Blockquote(_) | Node::ListItem { .. });
                     if let Some(children) = other.children_mut() {
                         let taken = std::mem::take(children);
@@ -235,6 +226,9 @@ impl Prepare<'_> {
                         } else {
                             self.nodes(taken)
                         };
+                    }
+                    if self.opts.improved {
+                        tighten_list(&mut other);
                     }
                     out.push(other);
                 }
@@ -246,9 +240,28 @@ impl Prepare<'_> {
 
 // Only a nonempty bullet or a list starting at 1 can interrupt a
 // paragraph. An empty dash can instead turn its label into a heading.
-fn can_tighten(children: &[Node]) -> bool {
-    matches!(children, [Node::Paragraph(_), Node::List { start: None | Some(1), children: items, .. }]
-        if matches!(items.first(), Some(Node::ListItem { children, .. }) if !children.is_empty()))
+fn tighten_list(node: &mut Node) {
+    match node {
+        Node::List { spread, .. } => *spread = false,
+        Node::ListItem {
+            spread, children, ..
+        } => {
+            if let [
+                Node::Paragraph(_),
+                Node::List {
+                    start: None | Some(1),
+                    children: items,
+                    ..
+                },
+            ] = children.as_slice()
+                && let Some(Node::ListItem { children, .. }) = items.first()
+                && !children.is_empty()
+            {
+                *spread = false;
+            }
+        }
+        _ => {}
+    }
 }
 
 fn images_to_text(nodes: Vec<Node>) -> Vec<Node> {
@@ -794,8 +807,18 @@ impl Serializer {
             .collect();
         let mut positions: Vec<usize> = Vec::new();
         let mut infos: HashMap<usize, (bool, bool)> = HashMap::new();
+        // Each escape rule requires a specific character. Check the whole
+        // context once, including neighbors that can affect an adjacent escape.
+        let mut present = [false; 128];
+        for &ch in &value {
+            if ch.is_ascii() {
+                present[ch as usize] = true;
+            }
+        }
         for pattern in UNSAFE {
-            if !pattern.in_scope(&self.stack) {
+            if (pattern.ch.is_ascii() && !present[pattern.ch as usize])
+                || !pattern.in_scope(&self.stack)
+            {
                 continue;
             }
             let mut from = 0;

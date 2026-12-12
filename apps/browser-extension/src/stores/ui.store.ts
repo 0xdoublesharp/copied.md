@@ -1,5 +1,5 @@
 import {
-  convertMarkdown,
+  prepareMarkdown,
   resolveTarget,
   type CopyTarget,
 } from '@0xdoublesharp/copied-md-converters';
@@ -14,12 +14,15 @@ export const useUiStore = defineStore('ui', () => {
   const copied = ref(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const conversionResult = computed(() => {
-    if (!selectedPlatform.value || !inputMarkdown.value.trim()) return null;
-    return convertMarkdown(inputMarkdown.value, selectedPlatform.value, {
+  const prepared = computed(() =>
+    prepareMarkdown(inputMarkdown.value, {
       decorativeUnicode: decorativeUnicode.value,
       sourceUrl: sourceUrl.value,
-    });
+    }),
+  );
+  const conversionResult = computed(() => {
+    if (!selectedPlatform.value || !inputMarkdown.value.trim()) return null;
+    return prepared.value.convert(selectedPlatform.value);
   });
   const previewText = computed(() => conversionResult.value?.representations['text/plain'] ?? '');
   const hasHtml = computed(() => !!conversionResult.value?.representations['text/html']);

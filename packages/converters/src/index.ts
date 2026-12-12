@@ -1,6 +1,6 @@
 export { Platform } from './types';
 export type { PlatformConverter, ConversionResult, ClipboardPayload } from './types';
-export { convertMarkdown, resolveTarget, targets } from './conversion';
+export { convertMarkdown, prepareMarkdown, resolveTarget, targets } from './conversion';
 export type {
   ConversionOptions,
   CopyTarget,

@@ -2,7 +2,7 @@ use copied_config::{ConfigPatch, ConfigV2, ShortcutSpec};
 use copied_core::{ConversionOptions, CopyTarget, MarkdownConversion, convert_markdown};
 use copied_engine::OpId;
 use copied_platform::LoginItemStatus;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::{
     DesktopError,
@@ -118,12 +118,22 @@ pub(crate) async fn toggle_login_item(
 }
 
 #[tauri::command]
-pub(crate) fn preview_markdown(
+pub(crate) fn preview_markdown<R: Runtime>(
+    app: AppHandle<R>,
     markdown: String,
     target: CopyTarget,
     source_url: Option<String>,
     decorative_unicode: bool,
 ) -> MarkdownConversion {
+    // Preview reads must not refresh the tray or block a clipboard write.
+    if source_url.is_none()
+        && !decorative_unicode
+        && let Some(runtime) = app.try_state::<crate::DesktopRuntime>()
+        && let Ok(mut desktop) = runtime.desktop.try_lock()
+        && let Some(result) = desktop.engine.preview(&markdown, target)
+    {
+        return result;
+    }
     convert_markdown(
         &markdown,
         target,
