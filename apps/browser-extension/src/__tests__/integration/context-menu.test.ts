@@ -124,7 +124,7 @@ describe('Browser selection copy', () => {
     });
     const get = vi.fn(async (): Promise<Record<string, unknown>> => ({}));
     const set = vi.fn(async () => undefined);
-    const query = vi.fn(async () => [{ id: 10 }]);
+    const query = vi.fn(async (): Promise<{ id: number; url?: string }[]> => [{ id: 10 }]);
     const inject = vi.fn();
     vi.stubGlobal('defineBackground', (callback: () => void) => callback);
     vi.stubGlobal('browser', {
@@ -208,6 +208,13 @@ describe('Browser selection copy', () => {
       const { shortcut, get, query, send, status, set } = await start();
       await shortcut('other-command');
       expect(query).not.toHaveBeenCalled();
+      query.mockResolvedValueOnce([{ id: 10, url: 'https://discord.com/channels/1' }]);
+      get.mockResolvedValueOnce({ [STORAGE_KEYS.SETTINGS]: { detectWebApp: true } });
+      await shortcut('copy-last-target');
+      await vi.waitFor(() =>
+        expect(set).toHaveBeenCalledWith({ [STORAGE_KEYS.LAST_TARGET]: 'discord' }),
+      );
+      send.mockClear();
       query.mockRejectedValueOnce(new Error('tabs unavailable'));
       await shortcut('copy-last-target');
       expect(status).toHaveBeenLastCalledWith({ title: expect.stringContaining('Copy failed.') });

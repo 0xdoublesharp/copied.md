@@ -20,3 +20,30 @@ export function preferredFormat(visibility: FormatVisibility = {}, ...preference
   }
   return formats[0].id;
 }
+
+const webTargets = new Map<string, CopyTarget>([
+  ['app.slack.com', 'slack-paste'],
+  ['mail.google.com', 'rich-text'],
+  ['docs.google.com', 'rich-text'],
+  ['outlook.office.com', 'rich-text'],
+  ['outlook.live.com', 'rich-text'],
+  ['discord.com', 'discord'],
+  ['www.reddit.com', 'reddit'],
+  ['reddit.com', 'reddit'],
+  ['web.telegram.org', 'telegram'],
+  ['web.whatsapp.com', 'whatsapp'],
+  ['teams.microsoft.com', 'teams'],
+  ['x.com', 'twitter'],
+  ['www.facebook.com', 'facebook'],
+]);
+
+/** Use only the temporary activeTab grant. Never save the address or use path matches. */
+export function webAppTarget(address?: string) {
+  if (!address) return undefined;
+  try {
+    const url = new URL(address);
+    return url.protocol === 'https:' ? webTargets.get(url.hostname) : undefined;
+  } catch {
+    return undefined;
+  }
+}

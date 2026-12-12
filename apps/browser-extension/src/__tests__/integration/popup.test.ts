@@ -3,8 +3,9 @@ import { nextTick } from 'vue';
 import { STORAGE_KEYS } from '@/lib/constants';
 import { visibleFormats } from '@/lib/copy-formats';
 
-const { set, get, writeWithFallback, contains, request, remove } = vi.hoisted(() => ({
+const { set, get, writeWithFallback, contains, request, remove, query } = vi.hoisted(() => ({
   set: vi.fn(),
+  query: vi.fn(),
   get: vi.fn(),
   writeWithFallback: vi.fn(),
   contains: vi.fn(),
@@ -12,7 +13,11 @@ const { set, get, writeWithFallback, contains, request, remove } = vi.hoisted(()
   remove: vi.fn(),
 }));
 vi.mock('wxt/browser', () => ({
-  browser: { storage: { local: { set, get } }, permissions: { contains, request, remove } },
+  browser: {
+    tabs: { query },
+    storage: { local: { set, get } },
+    permissions: { contains, request, remove },
+  },
 }));
 vi.mock('@/lib/clipboard-writer', () => ({ writeWithFallback }));
 
@@ -48,6 +53,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.resetModules();
   vi.stubGlobal('browser', {
+    tabs: { query },
     storage: { local: { set, get } },
     permissions: { contains, request, remove },
   });
@@ -165,6 +171,7 @@ it('saves settings changes and returns to the converter', async () => {
   select.value = 'telegram';
   select.dispatchEvent(new Event('change'));
   checkbox('Show notifications').click();
+  checkbox('Detect the web app for the popup and shortcut').click();
   checkbox('Auto-close after copy').click();
   await vi.waitFor(() =>
     expect(set).toHaveBeenCalledWith({
@@ -172,6 +179,7 @@ it('saves settings changes and returns to the converter', async () => {
         defaultPlatform: 'telegram',
         showNotifications: false,
         autoClose: false,
+        detectWebApp: true,
       },
     }),
   );
@@ -276,4 +284,18 @@ it('keeps the last visible format selected and editable formats enabled', async 
   await nextTick();
   expect(checkbox('Rich Text').disabled).toBe(true);
   expect(checkbox('Telegram').disabled).toBe(false);
+});
+
+it('suggests the visible web destination only when requested', async () => {
+  get.mockResolvedValue({ [STORAGE_KEYS.SETTINGS]: { detectWebApp: true } });
+  query.mockResolvedValue([{ url: 'https://web.telegram.org/k/' }]);
+  document.body.innerHTML = '<div id="app"></div>';
+  await import('@/entrypoints/popup/main');
+  await vi.waitFor(() => expect(button('Telegram').getAttribute('aria-pressed')).toBe('true'));
+});
+it('falls back to the default on a restricted tab', async () => {
+  get.mockResolvedValue({ [STORAGE_KEYS.SETTINGS]: { detectWebApp: true } });
+  query.mockRejectedValue(new Error('restricted'));
+  await open();
+  await vi.waitFor(() => expect(query).toHaveBeenCalledOnce());
 });

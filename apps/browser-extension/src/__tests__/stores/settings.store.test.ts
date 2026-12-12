@@ -98,3 +98,21 @@ describe('useSettingsStore', () => {
     });
   });
 });
+
+it('accepts exact supported HTTPS hosts and respects visibility', async () => {
+  const { webAppTarget, preferredFormat } = await import('@/lib/copy-formats');
+  expect(webAppTarget('https://app.slack.com/client')).toBe('slack-paste');
+  expect(webAppTarget('https://mail.google.com/')).toBe('rich-text');
+  expect(webAppTarget('https://www.reddit.com/')).toBe('reddit');
+  for (const input of [
+    undefined,
+    'bad',
+    'http://discord.com',
+    'https://discord.com.example.org',
+    'https://discord.com@other.com',
+  ])
+    expect(webAppTarget(input)).toBeUndefined();
+  expect(preferredFormat({ discord: false }, webAppTarget('https://discord.com/'), 'signal')).toBe(
+    'signal',
+  );
+});

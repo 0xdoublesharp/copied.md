@@ -7,6 +7,7 @@ import { preferredFormat, visibleFormats, type FormatVisibility } from '@/lib/co
 export interface SettingsState {
   defaultPlatform: string;
   showNotifications: boolean;
+  detectWebApp?: boolean;
   autoClose: boolean;
   formatVisibility?: FormatVisibility;
 }
@@ -14,6 +15,7 @@ export interface SettingsState {
 export const useSettingsStore = defineStore('settings', () => {
   const defaultPlatform = ref<CopyTarget>('rich-text');
   const showNotifications = ref(true);
+  const detectWebApp = ref(false);
   const autoClose = ref(true);
   const formatVisibility = ref<FormatVisibility>({});
   const formats = computed(() => visibleFormats(formatVisibility.value));
@@ -22,6 +24,7 @@ export const useSettingsStore = defineStore('settings', () => {
     try {
       const result = await browser.storage.local.get(STORAGE_KEYS.SETTINGS);
       const saved = result[STORAGE_KEYS.SETTINGS] as Partial<SettingsState> | undefined;
+      detectWebApp.value = saved?.detectWebApp === true;
       if (saved?.formatVisibility) formatVisibility.value = saved.formatVisibility;
       defaultPlatform.value = preferredFormat(
         formatVisibility.value,
@@ -40,6 +43,7 @@ export const useSettingsStore = defineStore('settings', () => {
     const state: SettingsState = {
       defaultPlatform: defaultPlatform.value,
       showNotifications: showNotifications.value,
+      ...(detectWebApp.value ? { detectWebApp: true } : {}),
       autoClose: autoClose.value,
       ...(Object.keys(formatVisibility.value).length
         ? { formatVisibility: { ...formatVisibility.value } }
@@ -57,6 +61,7 @@ export const useSettingsStore = defineStore('settings', () => {
   return {
     defaultPlatform,
     showNotifications,
+    detectWebApp,
     autoClose,
     formatVisibility,
     formats,

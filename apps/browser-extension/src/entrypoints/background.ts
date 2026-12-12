@@ -9,7 +9,7 @@ import {
 } from '@0xdoublesharp/copied-md-converters';
 import { MENU_PARENT_ID, STORAGE_KEYS } from '@/lib/constants';
 import { writeToClipboard, type SelectionSource } from '@/lib/clipboard-service';
-import { preferredFormat, visibleFormats } from '@/lib/copy-formats';
+import { preferredFormat, visibleFormats, webAppTarget } from '@/lib/copy-formats';
 import type { SettingsState } from '@/stores/settings.store';
 import { registerChatAccess } from '@/lib/chat-access';
 
@@ -138,6 +138,7 @@ export default defineBackground(() => {
       const settings = saved[STORAGE_KEYS.SETTINGS] as Partial<SettingsState> | undefined;
       const target = preferredFormat(
         settings?.formatVisibility,
+        settings?.detectWebApp === true ? webAppTarget(tab?.url) : undefined,
         saved[STORAGE_KEYS.LAST_TARGET],
         settings?.defaultPlatform,
       );

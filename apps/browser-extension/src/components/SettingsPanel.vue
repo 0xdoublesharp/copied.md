@@ -50,6 +50,7 @@ watch(
   () => ({
     defaultPlatform: settings.defaultPlatform,
     showNotifications: settings.showNotifications,
+    detectWebApp: settings.detectWebApp,
     autoClose: settings.autoClose,
     formatVisibility: settings.formatVisibility,
   }),
@@ -92,6 +93,10 @@ watch(
       </div>
     </fieldset>
 
+    <label class="flex items-center justify-between text-sm">
+      Detect the web app for the popup and shortcut
+      <input v-model="settings.detectWebApp" type="checkbox" class="rounded" />
+    </label>
     <label class="flex items-center justify-between text-sm">
       Show notifications
       <input v-model="settings.showNotifications" type="checkbox" class="rounded" />

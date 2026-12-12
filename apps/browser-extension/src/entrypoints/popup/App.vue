@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { browser } from 'wxt/browser';
 import { ref, onMounted, watch } from 'vue';
+import { preferredFormat, webAppTarget } from '@/lib/copy-formats';
 import PlatformSelector from '@/components/PlatformSelector.vue';
 import MarkdownPreview from '@/components/MarkdownPreview.vue';
 import SettingsPanel from '@/components/SettingsPanel.vue';
@@ -12,7 +14,12 @@ const activeTab = ref<'convert' | 'settings'>('convert');
 
 onMounted(async () => {
   await settings.load();
-  ui.selectPlatform(settings.defaultPlatform);
+  if (settings.detectWebApp) {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+    ui.selectPlatform(
+      preferredFormat(settings.formatVisibility, webAppTarget(tab?.url), settings.defaultPlatform),
+    );
+  } else ui.selectPlatform(settings.defaultPlatform);
 });
 
 watch(

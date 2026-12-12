@@ -55,7 +55,7 @@ Each of the 10 dimensions is scored **0–10** (10 = category-leading).
 | Floating picker (`1–9` + type-to-filter)                     | **Yes**                                                          | **Partial** (centered grid, arrows only) | **Yes**                         | **Yes** (cursor popover)        | **No**                    | **No**                | **No**         |
 | Hover preview with character counts and limits               | **Yes**                                                          | **No**                                   | **No**                          | **No**                          | **No**                    | **Yes** (in browser)  | **No**         |
 | Native copy notifications on macOS                           | **Yes**                                                          | **No** (modal alerts)                    | **Yes**                         | **Yes**                         | **No**                    | **No**                | **No**         |
-| Convert selected text in one shortcut or paste automatically | **No**                                                           | **No**                                   | **Yes**                         | **Yes**                         | **Yes** (in-place)        | **No**                | **No**         |
+| Convert selected text in one shortcut or paste automatically | **macOS** (Accessibility)                                        | **No**                                   | **Yes**                         | **Yes**                         | **Yes** (in-place)        | **No**                | **No**         |
 | First-run interactive onboarding                             | **Yes**                                                          | **No**                                   | **Yes**                         | **Yes**                         | **No**                    | **N/A**               | **No**         |
 
 ### Platforms, tooling, and distribution
@@ -77,4 +77,4 @@ Each of the 10 dimensions is scored **0–10** (10 = category-leading).
 - Live clipboard and shortcut behavior on Windows 11 and Wayland.
 - Reverse HTML conversion with live clipboard samples from Notion, Slack, ChatGPT, and Claude. [Paste checklist](paste-fidelity.md)
 
-The 2.0 comparison also identified two workflow gaps: converting selected text or pasting in one shortcut, and detecting the active web app inside a browser.
+The macOS desktop app supports selection and paste actions in accessible controls. The browser extension can suggest formats for recognized web apps when you enable detection in Settings.
