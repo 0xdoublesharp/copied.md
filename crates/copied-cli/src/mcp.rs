@@ -1,6 +1,9 @@
 //! Newline-delimited JSON-RPC 2.0 transport for the conversion tools.
 
-use copied_core::{ConversionOptions, CopyTarget, TARGETS, convert_markdown, resolve_target};
+use copied_core::{
+    ConversionOptions, CopyTarget, FormatProfile, PreparedMarkdown, TARGETS, convert_markdown,
+    resolve_target,
+};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use std::io::{self, BufRead, Write};
@@ -136,6 +139,11 @@ fn tool_list() -> Value {
                     "target":{"type":"string","enum":TARGETS.iter().map(|def| def.id.id()).collect::<Vec<_>>()},
                     "sourceUrl":{"type":"string","format":"uri"},
                     "decorativeUnicode":{"type":"boolean"},
+                    "splitLimit":{"type":"integer","minimum":1,"description":"Return {parts} with this rendered character budget per message."},
+                    "profile":{"type":"object","additionalProperties":false,"properties":{
+                        "cleanup":{"type":"boolean"},"compact":{"type":"boolean"},"dashes":{"type":"boolean"},
+                        "plainHeadings":{"type":"boolean"},"linkLabels":{"type":"boolean"},"tableRows":{"type":"boolean"}
+                    }},
                 },
                 "required":["markdown","target"],
             },
@@ -163,7 +171,37 @@ fn call_tool(params: Option<&Value>) -> Result<Value, RpcError> {
         LIST => tool_result(&json!({"targets": TARGETS})),
         CONVERT => match conversion_arguments(arguments) {
             Ok((markdown, target, options)) => {
-                tool_result(&convert_markdown(markdown, target, &options))
+                let params = arguments.expect("validated conversion arguments");
+                let profile = params
+                    .get("profile")
+                    .cloned()
+                    .map(serde_json::from_value::<FormatProfile>)
+                    .transpose()
+                    .map_err(|e| RpcError::invalid_params(e.to_string()))?
+                    .unwrap_or_default();
+                if let Some(limit) = params.get("splitLimit") {
+                    let limit = limit
+                        .as_u64()
+                        .and_then(|n| usize::try_from(n).ok())
+                        .filter(|n| *n > 0)
+                        .ok_or_else(|| {
+                            RpcError::invalid_params("splitLimit must be a positive integer")
+                        })?;
+                    match PreparedMarkdown::with_profile(markdown, options, profile)
+                        .split(target, limit)
+                    {
+                        Ok(parts) => tool_result(&json!({"parts":parts})),
+                        Err(error) => Ok(
+                            json!({"content":[{"type":"text","text":error.to_string()}],"isError":true}),
+                        ),
+                    }
+                } else if profile == FormatProfile::default() {
+                    tool_result(&convert_markdown(markdown, target, &options))
+                } else {
+                    tool_result(
+                        &PreparedMarkdown::with_profile(markdown, options, profile).convert(target),
+                    )
+                }
             }
             Err(message) => Ok(json!({
                 "content":[{"type":"text","text":message}],

@@ -31,6 +31,7 @@ const TELEGRAM_CODE_BOUNDARY: char = '\u{FDD4}';
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct TextOptions {
+    pub profile: crate::FormatProfile,
     pub slack_api: bool,
     pub slack_paste: bool,
     pub whatsapp: bool,
@@ -425,7 +426,8 @@ impl Renderer {
                                 && matches!(previous, Node::Paragraph(_))
                                 && matches!(node, Node::List { .. }))
                     }
-                    _ => false,
+                    BlockContext::Root => self.opts.profile.compact,
+                    BlockContext::Nested => false,
                 };
                 out.push_str(if tight { "\n" } else { "\n\n" });
             }
@@ -536,7 +538,7 @@ impl Renderer {
                     "{}. ",
                     u64::from(start.unwrap_or(1)) + index as u64
                 ))
-            } else if self.opts.whatsapp {
+            } else if self.opts.whatsapp || self.opts.profile.dashes {
                 Cow::Borrowed("- ")
             } else {
                 Cow::Borrowed("• ")

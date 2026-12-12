@@ -1,8 +1,8 @@
 use clap::{Parser, Subcommand, ValueEnum, error::ErrorKind};
 use copied_clipboard::{Board, WriteError};
 use copied_core::{
-    ClipboardPayload, ConversionOptions, CopyTarget, Diagnostic, MarkdownConversion, TARGETS,
-    convert_markdown, resolve_target,
+    ClipboardPayload, ConversionOptions, CopyTarget, Diagnostic, FormatProfile, MarkdownConversion,
+    PreparedMarkdown, TARGETS, convert_markdown, resolve_target,
 };
 use serde::Serialize;
 use std::{
@@ -39,6 +39,12 @@ struct Arguments {
     source_url: Option<String>,
     #[arg(long, global = true)]
     unicode: bool,
+    /// Apply a formatting profile supplied as a JSON object.
+    #[arg(long, global = true, value_name = "JSON")]
+    profile: Option<String>,
+    /// Return individually formatted messages in JSON (convert only).
+    #[arg(long, global = true, value_name = "LIMIT")]
+    split: Option<usize>,
     #[arg(long, global = true)]
     json: bool,
     #[arg(long, global = true)]
@@ -315,6 +321,17 @@ fn pasteboard_alias(executable: &OsStr) -> bool {
         .is_some_and(|name| matches!(name, "copied-md-pasteboard" | "copied-md-pasteboard.exe"))
 }
 
+fn parse_profile(args: &Arguments) -> Result<FormatProfile, Failure> {
+    let profile: FormatProfile = args
+        .profile
+        .as_deref()
+        .map(serde_json::from_str)
+        .transpose()
+        .map_err(|error| Failure::usage(format!("Invalid formatting profile: {error}")))?
+        .unwrap_or_default();
+    Ok(profile)
+}
+
 fn convert(
     args: &Arguments,
     streams: &mut Streams<impl BufRead, impl Write, impl Write>,
@@ -332,6 +349,12 @@ fn convert(
     if args.pick && args.to.is_some() {
         return Err(Failure::usage("Choose either --to or --pick."));
     }
+    if args.split.is_some() && (copy || !args.json || args.format.is_some()) {
+        return Err(Failure::usage(
+            "--split requires convert --json without --format.",
+        ));
+    }
+    let profile = parse_profile(args)?;
     let mut target = target_id(args.to.as_deref().unwrap_or("rich-text"))?;
     let mut board = None;
     let (markdown, expected) = if args.clipboard {
@@ -357,14 +380,24 @@ fn convert(
         };
         target = target_id(&choice)?;
     }
-    let conversion = convert_markdown(
-        &markdown,
-        target,
-        &ConversionOptions {
-            source_url: args.source_url.clone(),
-            decorative_unicode: args.unicode,
-        },
-    );
+    let options = ConversionOptions {
+        source_url: args.source_url.clone(),
+        decorative_unicode: args.unicode,
+    };
+    if let Some(limit) = args.split {
+        let parts = PreparedMarkdown::with_profile(&markdown, options, profile)
+            .split(target, limit)
+            .map_err(|error| Failure::usage(error.to_string()))?;
+        return Ok(write_json(
+            &mut streams.output,
+            &serde_json::json!({"parts":parts}),
+        )?);
+    }
+    let conversion = if profile == FormatProfile::default() {
+        convert_markdown(&markdown, target, &options)
+    } else {
+        PreparedMarkdown::with_profile(&markdown, options, profile).convert(target)
+    };
 
     if copy {
         if markdown.trim().is_empty() || conversion.representations.plain.trim().is_empty() {

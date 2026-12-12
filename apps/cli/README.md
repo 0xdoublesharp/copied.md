@@ -17,3 +17,12 @@ copied-md mcp
 The native CLI writes to the macOS pasteboard, the Windows clipboard, and Linux sessions with Wayland data control or X11. With `copy --clipboard`, it checks the revision of the clipboard it read. If it detects a newer copy before writing, it exits with code `3`. A copy or symlink of the native binary named `copied-md-pasteboard` also exposes the helper commands used by the [VS Code extension](../vscode/README.md).
 
 The Node CLI supports `copy` on macOS via `copied-md-pasteboard` on your `PATH`. Set `COPIED_MD_PASTEBOARD` to use a helper at a different path.
+
+## Native profiles and splitting
+
+```sh
+copied-md convert --to telegram --split 2000 --json < update.md
+copied-md copy --to slack --profile '{"cleanup":true,"tableRows":true}' < notes.md
+```
+
+The native CLI accepts a JSON profile with optional boolean fields `cleanup`, `plainHeadings`, `linkLabels`, `tableRows`, `compact` and `dashes`. Use `convert --split LIMIT --json` to get a `parts` array of complete conversions. The command fails if it cannot keep the formatting intact within the budget. It never writes a partial message to the clipboard. The native MCP tool `convert_markdown` accepts the same options as `profile` and `splitLimit`.

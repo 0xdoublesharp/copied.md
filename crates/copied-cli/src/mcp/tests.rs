@@ -107,6 +107,11 @@ fn tools_list_preserves_the_schemas_and_read_only_annotations() {
                 "target":{"type":"string","enum":TARGETS.iter().map(|target| target.id.id()).collect::<Vec<_>>()},
                 "sourceUrl":{"type":"string","format":"uri"},
                 "decorativeUnicode":{"type":"boolean"},
+                "splitLimit":{"type":"integer","minimum":1,"description":"Return {parts} with this rendered character budget per message."},
+                "profile":{"type":"object","additionalProperties":false,"properties":{
+                    "cleanup":{"type":"boolean"},"compact":{"type":"boolean"},"dashes":{"type":"boolean"},
+                    "plainHeadings":{"type":"boolean"},"linkLabels":{"type":"boolean"},"tableRows":{"type":"boolean"}
+                }},
             },
             "required":["markdown","target"],
         })
@@ -256,4 +261,17 @@ fn serialization_failure_becomes_internal_error() {
     let error = tool_result(&CannotSerialize).unwrap_err();
     assert_eq!(error.code, -32603);
     assert_eq!(error.message, "serialization failed");
+}
+
+#[test]
+fn split_and_profile_response_is_structured_and_atomic() {
+    let args = json!({"markdown":"- Tea\n- Ice","target":"telegram","profile":{"dashes":true},"splitLimit":5});
+    let result = call("convert_markdown", args.clone());
+    assert_eq!(
+        result["result"]["structuredContent"]["parts"][1]["representations"]["text/plain"],
+        "- Ice"
+    );
+    let mut small = args;
+    small["splitLimit"] = json!(2);
+    assert_eq!(call("convert_markdown", small)["result"]["isError"], true);
 }

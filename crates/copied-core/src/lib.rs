@@ -13,7 +13,11 @@ mod convert;
 mod document;
 mod html;
 pub mod limits;
+mod profile;
 mod render;
+mod split;
+pub use profile::FormatProfile;
+pub use split::SplitError;
 mod url;
 
 pub use convert::PreparedMarkdown;

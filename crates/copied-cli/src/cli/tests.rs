@@ -628,3 +628,31 @@ fn clipboard_config_errors_surface_and_the_copy_still_commits() {
     cli.execute(&["copy", "--pick", "--json"], "hello")
         .check_error(1, "config-failed");
 }
+
+#[test]
+fn split_and_profile_json_use_native_rendering_without_writing() {
+    let h = Harness::new();
+    let result = h
+        .execute(
+            &[
+                "convert",
+                "--to",
+                "telegram",
+                "--split",
+                "5",
+                "--profile",
+                r#"{"dashes":true}"#,
+                "--json",
+            ],
+            "- Tea\n- Ice",
+        )
+        .json();
+    assert_eq!(result["parts"][1]["representations"]["text/plain"], "- Ice");
+    assert_ne!(
+        h.execute(&["copy", "--split", "4", "--json"], "text")
+            .status,
+        0
+    );
+    assert_ne!(h.execute(&["--profile", "{}x", "--json"], "text").status, 0);
+    assert_eq!(h.opens.get(), 0);
+}

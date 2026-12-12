@@ -1,5 +1,6 @@
 //! `convertMarkdown` (`conversion.ts`).
 
+use crate::FormatProfile;
 use crate::document::{Document, has_images, read_markdown};
 use crate::html::{Destination, render_rich_html};
 use crate::render::markdown::{Flavor, MarkdownOptions, render_markdown};
@@ -47,10 +48,11 @@ fn uses_spoilers(target: CopyTarget) -> bool {
 /// Each render produces its own diagnostics and clipboard representations.
 #[derive(Debug)]
 pub struct PreparedMarkdown {
-    document: Document,
-    neutralized: Option<Document>,
-    source_code_units: usize,
-    options: ConversionOptions,
+    pub(crate) document: Document,
+    pub(crate) neutralized: Option<Document>,
+    pub(crate) source_code_units: usize,
+    pub(crate) options: ConversionOptions,
+    pub(crate) profile: FormatProfile,
 }
 
 impl PreparedMarkdown {
@@ -66,20 +68,33 @@ impl PreparedMarkdown {
             neutralized,
             source_code_units: markdown.encode_utf16().count(),
             options,
+            profile: FormatProfile::default(),
+        }
+    }
+
+    pub(crate) fn for_target(&self, target: CopyTarget) -> &Document {
+        if uses_spoilers(target) {
+            self.neutralized.as_ref().unwrap_or(&self.document)
+        } else {
+            &self.document
         }
     }
 
     pub fn convert(&self, target: CopyTarget) -> MarkdownConversion {
-        let document = if uses_spoilers(target) {
-            self.neutralized.as_ref().unwrap_or(&self.document)
-        } else {
-            &self.document
-        };
+        self.render_part(self.for_target(target), target)
+    }
+
+    pub(crate) fn render_part(
+        &self,
+        document: &Document,
+        target: CopyTarget,
+    ) -> MarkdownConversion {
         render(
             document,
             self.source_code_units,
             target,
             &self.options,
+            self.profile,
             true,
         )
     }
@@ -103,6 +118,7 @@ pub(crate) fn convert(
         markdown.encode_utf16().count(),
         target,
         options,
+        FormatProfile::default(),
         improved,
     )
 }
@@ -113,6 +129,7 @@ fn render(
     source_code_units: usize,
     target: CopyTarget,
     options: &ConversionOptions,
+    profile: FormatProfile,
     improved: bool,
 ) -> MarkdownConversion {
     let definition = target.definition();
@@ -174,6 +191,7 @@ fn render(
             let raw = render_text(
                 children,
                 TextOptions {
+                    profile,
                     slack_api: target == CopyTarget::SlackApi,
                     slack_paste: target == CopyTarget::SlackPaste,
                     whatsapp: target == CopyTarget::Whatsapp,
@@ -204,6 +222,7 @@ fn render(
 
     if target == CopyTarget::Telegram {
         let telegram = |mode| TextOptions {
+            profile,
             telegram: Some(mode),
             improved,
             spoilers: spoiler_target,
@@ -219,6 +238,7 @@ fn render(
             children,
             TextOptions {
                 signal: true,
+                profile,
                 improved,
                 ..TextOptions::default()
             },
