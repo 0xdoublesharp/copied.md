@@ -14,7 +14,15 @@ copied.md converts text on your device. Use the desktop app on macOS, Windows, o
 
 ## Desktop
 
-Download copied.md from [GitHub Releases](https://github.com/0xdoublesharp/copied.md/releases), read the [changelog](CHANGELOG.md) or [build the desktop app from source](apps/desktop/README.md#build-from-source).
+On an Apple silicon Mac running macOS 13.5 or later, you can install the desktop app with Homebrew.
+
+```sh
+brew install --cask 0xdoublesharp/tap/copied-md-desktop
+```
+
+The Mac app is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks the first launch, follow [Apple’s guidance for opening downloaded apps](https://support.apple.com/en-us/102445).
+
+You can also [download copied.md from GitHub Releases](https://github.com/0xdoublesharp/copied.md/releases), read the [changelog](CHANGELOG.md) or [build the desktop app from source](apps/desktop/README.md#build-from-source).
 
 1. Copy Markdown from an editor, a chat reply, or another app.
 2. Switch to the app where you want to paste. Press **Control–Command–C** (`⌃⌘C`) on macOS or **Ctrl+Shift+Alt+C** on Windows or X11. You can also choose **Copy Markdown As…** from the tray menu. Clipboard and shortcut availability on Wayland depends on your desktop session. [Linux session capabilities](docs/app-store-and-packaging.md#session-capabilities)
@@ -52,10 +60,21 @@ See the [paste checklist](docs/paste-fidelity.md) for details to check in each d
 
 ## CLI and MCP
 
-Clone the repository to build from source. For the native CLI, install the Rust toolchain pinned in [rust-toolchain.toml](rust-toolchain.toml) and ensure Cargo’s bin directory is on your `PATH`. Run the commands below from the repository root.
+On an Apple silicon Mac, you can install the native CLI and MCP server with Homebrew.
+
+```sh
+brew install 0xdoublesharp/tap/copied-md
+```
+
+To build from source, clone the repository and install the Rust toolchain pinned in [rust-toolchain.toml](rust-toolchain.toml). Make sure Cargo’s bin directory is on your `PATH`, then run this command from the repository root.
 
 ```sh
 cargo install --path crates/copied-cli --locked
+```
+
+These examples work with either installation.
+
+```sh
 copied-md targets
 copied-md convert --to rich-text --json < notes.md
 copied-md convert --to telegram < update.md
