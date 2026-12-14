@@ -132,7 +132,6 @@ impl Config {
         });
         let [ctrl, alt, shift, meta] = self.modifiers;
         ConfigV2 {
-            schema_version: 2,
             shortcut: ShortcutSpec {
                 code,
                 ctrl,
@@ -160,8 +159,8 @@ impl Config {
                 .take(8)
                 .map(|(id, index)| (id.clone(), target(*index)))
                 .collect(),
-            auto_detect_app_format: true,
             has_launched: self.has_launched,
+            ..ConfigV2::default()
         }
     }
 }
@@ -226,7 +225,10 @@ fn check_selection(config: &ConfigV2, app_ids: &[Option<String>]) {
             .or_else(|| detected.filter(|&target| pin_visible(config, target)));
         match expected_app_target {
             Some(target) => {
-                assert!(resolved.from_pin, "expected app target {target} in {config:?}");
+                assert!(
+                    resolved.from_pin,
+                    "expected app target {target} in {config:?}"
+                );
                 assert_eq!(resolved.target, target);
             }
             None => {
