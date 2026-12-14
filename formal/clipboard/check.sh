@@ -21,12 +21,8 @@ fi
 
 if [ -n "${COPIED_MD_FORMAL_OUT:-}" ]; then
   output=$COPIED_MD_FORMAL_OUT
-elif [ "$(uname -s)" = Darwin ] && [ -d /Volumes/Scratch ] &&
-  [ "$(stat -f %d /Volumes/Scratch)" != "$(stat -f %d /Volumes)" ]; then
-  output=/Volumes/Scratch/copied-md/tmp/formal
 else
-  printf '%s\n' 'Set COPIED_MD_FORMAL_OUT to a directory for disposable model checker output.' >&2
-  exit 1
+  output="${TMPDIR:-/tmp}"
 fi
 mkdir -p "$output"
 output=$(CDPATH='' cd -- "$output" && pwd)

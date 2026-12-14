@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -8,17 +9,22 @@ const repoRoot = resolve(here, '../..');
 const require = createRequire(resolve(repoRoot, 'apps/cli/package.json'));
 const esbuild = require('esbuild');
 
-const outBundle = resolve('/Volumes/Scratch/copied-md/tmp', 'copied-md-oracle.cjs');
-mkdirSync(dirname(outBundle), { recursive: true });
-await esbuild.build({
-  entryPoints: [resolve(repoRoot, 'packages/converters/src/index.ts')],
-  bundle: true,
-  platform: 'node',
-  format: 'cjs',
-  outfile: outBundle,
-});
-
-const { convertMarkdown, targets } = require(outBundle);
+const work = mkdtempSync(resolve(tmpdir(), 'copied-md-'));
+const outBundle = resolve(work, 'oracle.cjs');
+let oracle;
+try {
+  await esbuild.build({
+    entryPoints: [resolve(repoRoot, 'packages/converters/src/index.ts')],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: outBundle,
+  });
+  oracle = require(outBundle);
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
+const { convertMarkdown, targets } = oracle;
 
 const fidelityFixture = readFileSync(
   resolve(repoRoot, 'packages/converters/src/__tests__/fixtures/clipboard-fidelity.md'),

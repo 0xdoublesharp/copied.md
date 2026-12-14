@@ -12,12 +12,8 @@ if [ -n "${COPIED_MD_MACOS_TEST_OUT:-}" ]; then
   output_dir=$COPIED_MD_MACOS_TEST_OUT
 elif [ "${GITHUB_ACTIONS:-}" = true ]; then
   output_dir=$RUNNER_TEMP/copied-md-native
-elif [ -d /Volumes/Scratch ] &&
-  [ "$(stat -f %d /Volumes/Scratch)" != "$(stat -f %d /Volumes)" ]; then
-  output_dir=/Volumes/Scratch/copied-md/build/native-test
 else
-  printf '%s\n' 'Mount /Volumes/Scratch or set COPIED_MD_MACOS_TEST_OUT to a build directory.' >&2
-  exit 1
+  output_dir="${TMPDIR:-/tmp}"
 fi
 mkdir -p "$output_dir"
 run_dir=$(mktemp -d "$output_dir/run.XXXXXX")

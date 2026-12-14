@@ -10,9 +10,7 @@ The script looks for `java` on `PATH` or at Homebrew’s
 `/opt/homebrew/opt/openjdk/bin/java`. Set `TLA2TOOLS_JAR` to the downloaded
 JAR, or place it at `~/.local/share/tla2tools/tla2tools.jar`. [TLA+ tools releases](https://github.com/tlaplus/tlaplus/releases)
 
-`pnpm test:formal` runs the same script. The script uses the mounted Scratch
-volume on macOS by default. Otherwise, set `COPIED_MD_FORMAL_OUT` to a disposable
-output directory.
+`pnpm test:formal` runs the same script. The script uses a private temporary directory. Set `COPIED_MD_FORMAL_OUT` to choose a different parent.
 
 ## Native clipboard protocols
 
