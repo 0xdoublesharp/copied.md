@@ -251,6 +251,25 @@ describe('format picker', () => {
     expect(calls.at(-1)).toEqual(['picker_choose', { opId: 2, target: 'discord' }]);
   });
 
+  it('starts over when another request replaces an open picker', async () => {
+    const state = fixture();
+    state.currentPicker!.sourcePreview = '9. Dig\n\n10. Sow';
+    state.currentPicker!.selected = 'telegram';
+    const { root, calls, reopen } = await mount(state);
+    checkbox(root, 'Clean up').click();
+    button(root, 'Split message').click();
+    await filter(root, 'telegram');
+    await vi.waitFor(() => expect(button(root, 'Copy part 1')).toBeDefined());
+
+    await reopen({ ...state.currentPicker!, opId: 2, sourcePreview: '# New', selected: 'discord' });
+    expect(root.querySelector<HTMLInputElement>('[aria-label="Filter formats"]')!.value).toBe('');
+    expect(checkbox(root, 'Clean up').checked).toBe(false);
+    expect(root.querySelector('[aria-label="Character limit"]')).toBeNull();
+    expect(document.activeElement).toBe(button(root, 'Discord'));
+    await key('Enter');
+    expect(calls.at(-1)).toEqual(['picker_choose', { opId: 2, target: 'discord' }]);
+  });
+
   it('shows the full warning in a calm subtitle note and Enter confirms an automatic copy', async () => {
     const state = fixture();
     state.currentPicker!.copied = {
@@ -602,7 +621,7 @@ describe('desktop settings', () => {
     const { root, calls } = await mount(state);
     const autoDetect = checkbox(
       root,
-      'Auto-detect destination app (Slack, Signal, Telegram, Discord, Teams, Word, WhatsApp)',
+      'Auto-detect destination app (Slack, Signal, Telegram, Discord, Teams, Word, WhatsApp, Messages)',
     );
     expect(autoDetect.checked).toBe(true);
     autoDetect.click();

@@ -38,6 +38,7 @@ const emit = defineEmits<{
   settings: [];
 }>();
 
+const filterShortcut = /Mac/i.test(navigator.platform) ? '⌘K' : 'Ctrl+K';
 const grid = ref<HTMLElement>();
 const filterInput = ref<HTMLInputElement>();
 const query = ref('');
@@ -387,7 +388,9 @@ function handleKey(event: KeyboardEvent) {
         autocomplete="off"
         spellcheck="false"
       />
-      <span class="filter-hint" aria-hidden="true">Type anywhere <kbd>⌘K</kbd></span>
+      <span class="filter-hint" aria-hidden="true"
+        >Type anywhere <kbd>{{ filterShortcut }}</kbd></span
+      >
     </div>
 
     <div

@@ -35,6 +35,9 @@ pub(crate) struct DesktopPicker<F: WindowFactory> {
     pub(crate) request: Option<PickerOpenRequest>,
     pub(crate) panel: Option<Panel>,
     pub(crate) failure: Option<tauri::Error>,
+    /// The next panel replaces this one, so closing a request keeps the window up.
+    /// Hiding would hand focus to the previous app, which then dismisses the new panel.
+    pub(crate) replacing: bool,
 }
 
 impl<F: WindowFactory> DesktopPicker<F> {
@@ -45,6 +48,7 @@ impl<F: WindowFactory> DesktopPicker<F> {
             request: None,
             panel: None,
             failure: None,
+            replacing: false,
         }
     }
 
@@ -83,7 +87,9 @@ impl<F: WindowFactory> PickerHost for DesktopPicker<F> {
             .is_some_and(|request| request.op_id == op_id)
         {
             self.request = None;
-            self.hide();
+            if !self.replacing {
+                self.hide();
+            }
         }
     }
 }

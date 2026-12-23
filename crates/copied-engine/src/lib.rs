@@ -7,7 +7,7 @@ use copied_core::{
 use serde::{Deserialize, Serialize};
 use std::{
     sync::Arc,
-    time::{Duration, Instant},
+    time::{Duration, SystemTime},
 };
 use thiserror::Error;
 
@@ -104,7 +104,8 @@ const SOURCE_PREVIEW_BYTES: usize = 2_000;
 #[derive(Debug)]
 struct HistoryItem {
     id: u64,
-    when: Instant,
+    // Wall-clock time keeps advancing while the computer sleeps.
+    when: SystemTime,
     source: String,
 }
 
@@ -446,7 +447,11 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
 
     pub fn recent(&mut self) -> impl Iterator<Item = (u64, &str)> {
         self.history.retain(|item| {
-            self.config.tools.history && item.when.elapsed() < Duration::from_secs(3600)
+            self.config.tools.history
+                && item
+                    .when
+                    .elapsed()
+                    .is_ok_and(|age| age < Duration::from_secs(3600))
         });
         self.history
             .iter()
@@ -473,7 +478,7 @@ impl<B: Board, P: PickerHost, N: Notifier> CopyEngine<B, P, N> {
             self.history_id = self.history_id.wrapping_add(1);
             self.history.push(HistoryItem {
                 id: self.history_id,
-                when: Instant::now(),
+                when: SystemTime::now(),
                 source: original.to_owned(),
             });
         }

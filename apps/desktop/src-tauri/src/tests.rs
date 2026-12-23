@@ -583,11 +583,12 @@ fn isolated_self_test_passes() {
 #[test]
 fn retry_and_parts_preserve_the_source_and_stop_when_the_clipboard_changes() {
     let folder = tempfile::tempdir().unwrap();
+    let factory = CountingFactory::default();
     let mut desktop = desktop(
         FakeBoard::with_text("9. Dig\n\n10. Sow"),
         folder.path().join("config.json"),
         ConfigV2::default(),
-        CountingFactory::default(),
+        factory.clone(),
     );
     assert!(desktop.action("retry").is_err());
     desktop.engine.config.tools.history = true;
@@ -627,6 +628,17 @@ fn retry_and_parts_preserve_the_source_and_stop_when_the_clipboard_changes() {
         "9. Dig\n\n10. Sow"
     );
     let history_id = desktop.engine.recent().next().unwrap().0;
+    desktop.recent_source(history_id).unwrap();
+    let replaced = desktop.state().current_picker.unwrap().op_id;
+    let hides = factory.0.lock().unwrap().hides;
+    desktop.recent_source(history_id).unwrap();
+    assert_ne!(desktop.state().current_picker.unwrap().op_id, replaced);
+    desktop.show_panel(Panel::Settings).unwrap();
+    assert!(desktop.state().current_picker.is_none());
+    // Replacing a picker never hands focus back to the previous app.
+    assert_eq!(factory.0.lock().unwrap().hides, hides);
+    desktop.close_panel().unwrap();
+    assert_eq!(factory.0.lock().unwrap().hides, hides + 1);
     desktop.recent_source(history_id).unwrap();
     let second = desktop.state().current_picker.unwrap().op_id;
     desktop.copy_parts(second, parts, 0).unwrap();

@@ -13,12 +13,12 @@ use tauri::{
     AppHandle, Manager,
     image::Image,
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
-    tray::{TrayIconBuilder, TrayIconEvent},
+    tray::{TrayIcon, TrayIconBuilder, TrayIconEvent},
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use crate::{
-    DesktopError, DesktopRuntime,
+    DesktopError,
     desktop::{DesktopState, Feedback},
     picker::Panel,
     toast::{ToastKind, ToastState},
@@ -48,6 +48,7 @@ pub(crate) struct TrayMenu {
     modes: Vec<(ShortcutCopyMode, CheckMenuItem<tauri::Wry>)>,
     login: CheckMenuItem<tauri::Wry>,
     shortcut_failure: MenuItem<tauri::Wry>,
+    behavior: Submenu<tauri::Wry>,
     flash_generation: Arc<AtomicU64>,
     toast: ToastState,
     menu: Menu<tauri::Wry>,
@@ -134,6 +135,7 @@ impl TrayMenu {
             modes,
             login,
             shortcut_failure,
+            behavior,
             flash_generation: Arc::default(),
             toast: ToastState::default(),
             menu,
@@ -152,7 +154,14 @@ impl TrayMenu {
         // Menu items lack a portable visibility switch. Insert or remove the status row.
         let inserted = self.menu.get(self.shortcut_failure.id()).is_some();
         if failure.is_some() && !inserted {
-            self.menu.insert(&self.shortcut_failure, 5)?;
+            // Lead the shortcut section. Its position depends on the platform's items.
+            let position = self
+                .menu
+                .items()?
+                .iter()
+                .position(|item| item.id() == self.behavior.id())
+                .unwrap_or_default();
+            self.menu.insert(&self.shortcut_failure, position)?;
         } else if failure.is_none() && inserted {
             self.menu.remove(&self.shortcut_failure)?;
         }
@@ -213,7 +222,7 @@ impl TrayMenu {
         let Some(tray) = app.tray_by_id(TRAY_ID) else {
             return;
         };
-        let _ = tray.set_icon(Image::from_bytes(COPIED_ICON).ok());
+        set_icon(&tray, COPIED_ICON);
         // On other platforms the native toast fallback owns the tooltip.
         if cfg!(target_os = "macos") {
             let _ = tray.set_tooltip(Some(title));
@@ -225,13 +234,19 @@ impl TrayMenu {
             let app = tray.app_handle().clone();
             let _ = app.run_on_main_thread(move || {
                 if generation.load(Ordering::Relaxed) == flashed {
-                    let _ = tray.set_icon(Image::from_bytes(NORMAL_ICON).ok());
+                    set_icon(&tray, NORMAL_ICON);
                     #[cfg(target_os = "macos")]
                     let _ = tray.set_tooltip(Some("copied.md"));
                 }
             });
         });
     }
+}
+
+/// Not `TrayIcon::set_icon`: that draws the black artwork as is on macOS, which is
+/// invisible on a dark menu bar.
+fn set_icon(tray: &TrayIcon, icon: &[u8]) {
+    let _ = tray.set_icon_templated(Image::from_bytes(icon).ok());
 }
 
 pub(crate) fn friendly_warning<'a>(title: &'a str, detail: &'a str) -> (&'a str, &'a str) {
@@ -264,9 +279,6 @@ pub(crate) fn success_detail(state: &DesktopState, target: CopyTarget) -> Option
 
 fn handle_menu(app: &AppHandle, id: &str) {
     if id == "quit" {
-        app.state::<DesktopRuntime>()
-            .quitting
-            .store(true, Ordering::Relaxed);
         app.exit(0);
         return;
     }

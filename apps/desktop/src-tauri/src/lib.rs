@@ -1,10 +1,8 @@
-use std::sync::{
-    Mutex,
-    atomic::{AtomicBool, Ordering},
-};
+use std::sync::Mutex;
 
 use copied_engine::CopyEngine;
 use tauri::{AppHandle, Manager};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use thiserror::Error;
 
 #[cfg(target_os = "macos")]
@@ -60,7 +58,6 @@ pub enum DesktopError {
 
 struct DesktopRuntime {
     desktop: Mutex<Desktop>,
-    quitting: AtomicBool,
 }
 
 fn with_desktop<T>(
@@ -100,10 +97,33 @@ fn with_desktop<T>(
     result
 }
 
+/// Settings are never replaced automatically. Without a message, the app would
+/// disappear on launch and leave no clue why.
+fn report_unreadable_settings(app: &AppHandle, error: &DesktopError) {
+    let location = copied_config::default_config_path().map_or_else(String::new, |path| {
+        format!(
+            "\n\nFix or move this file, then open copied.md again:\n{}",
+            path.display()
+        )
+    });
+    let handle = app.clone();
+    app.dialog()
+        .message(format!("{error}{location}"))
+        .title("copied.md could not read its settings")
+        .kind(MessageDialogKind::Error)
+        .show(move |_| handle.exit(1));
+}
+
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-    let (path, config) = config::open_config()?;
+    let (path, config) = match config::open_config() {
+        Ok(opened) => opened,
+        Err(error) => {
+            report_unreadable_settings(app.handle(), &error);
+            return Ok(());
+        }
+    };
     let has_launched = config.has_launched;
     let mut capabilities = copied_platform::detect_capabilities();
     let handle = app.handle().clone();
@@ -128,7 +148,6 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     desktop.install_actions(app.handle());
     app.manage(DesktopRuntime {
         desktop: Mutex::new(desktop),
-        quitting: AtomicBool::new(false),
     });
     app.manage(TrayMenu::install(app.handle())?);
     with_desktop(app.handle(), |_| Ok(()))?;
@@ -170,11 +189,11 @@ pub fn run() -> Result<(), DesktopError> {
             commands::use_history,
         ])
         .build(tauri::generate_context!())?
-        .run(|app, event| {
-            if let tauri::RunEvent::ExitRequested { api, .. } = event
-                && app
-                    .try_state::<DesktopRuntime>()
-                    .is_none_or(|state| !state.quitting.load(Ordering::Relaxed))
+        .run(|_, event| {
+            // Closing the last window has no exit code. Keep running from the tray.
+            if let tauri::RunEvent::ExitRequested {
+                api, code: None, ..
+            } = event
             {
                 api.prevent_exit();
             }

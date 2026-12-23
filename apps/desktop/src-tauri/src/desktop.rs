@@ -253,6 +253,14 @@ impl<F: WindowFactory> Desktop<F> {
         }
     }
 
+    /// Ends a picker session without hiding the window that the next panel reuses.
+    fn dismiss_for_replacement(&mut self, op_id: OpId) -> Result<(), DesktopError> {
+        self.engine.picker.replacing = true;
+        let result = self.dismiss(op_id);
+        self.engine.picker.replacing = false;
+        result
+    }
+
     fn remember_copy(&mut self, previous: Option<CopyTarget>) {
         if self.engine.config.last_target != previous
             && let Err(error) = save_config(&self.path, &self.engine.config)
@@ -280,7 +288,7 @@ impl<F: WindowFactory> Desktop<F> {
             self.focused_app = frontmost(&self.active_app);
         }
         if let Some(request) = &self.engine.picker.request {
-            self.dismiss(request.op_id)?;
+            self.dismiss_for_replacement(request.op_id)?;
         }
         if self.shortcut.is_recording() {
             self.cancel_recording()?;

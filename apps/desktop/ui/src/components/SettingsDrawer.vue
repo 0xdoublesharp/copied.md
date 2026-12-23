@@ -241,7 +241,8 @@ onMounted(() => {
               )
             "
           />
-          Auto-detect destination app (Slack, Signal, Telegram, Discord, Teams, Word, WhatsApp)
+          Auto-detect destination app (Slack, Signal, Telegram, Discord, Teams, Word, WhatsApp,
+          Messages)
         </label>
         <label v-if="activeApp" class="stacked-label">
           Override for {{ activeApp.name }}

@@ -172,9 +172,13 @@ impl<F: WindowFactory> Desktop<F> {
             .map(|(_, s)| s.to_owned())
             .ok_or(DesktopError::Action("This item has expired."))?;
         if let Some(op) = self.engine.active.as_ref().map(|s| s.op_id) {
-            self.dismiss(op)?;
+            self.dismiss_for_replacement(op)?;
         }
-        self.pick_source(source)
+        let opened = self.pick_source(source);
+        if opened.is_err() {
+            self.engine.picker.hide();
+        }
+        opened
     }
 
     pub(crate) fn prepared(
