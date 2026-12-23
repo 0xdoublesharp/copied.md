@@ -1,13 +1,37 @@
 {
+  "blockquotes-nested|decorative-unicode|discord|metrics": {
+    "outputLength": 49,
+    "sourceCodeUnits": 47,
+    "unit": "code-points"
+  },
+  "blockquotes-nested|decorative-unicode|discord|text/plain": "> Outer quote\n> \n> > Inner quote\n> \n> After inner",
   "blockquotes-nested|decorative-unicode|teams|text/html": "<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Outer quote</p>\n<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Inner quote</p>\n</blockquote>\n<p>After inner</p>\n</blockquote>",
   "blockquotes-nested|decorative-unicode|telegram|text/rtf": null,
   "blockquotes-nested|decorative-unicode|word|text/html": "<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Outer quote</p>\n<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Inner quote</p>\n</blockquote>\n<p>After inner</p>\n</blockquote>",
+  "blockquotes-nested|default|discord|metrics": {
+    "outputLength": 49,
+    "sourceCodeUnits": 47,
+    "unit": "code-points"
+  },
+  "blockquotes-nested|default|discord|text/plain": "> Outer quote\n> \n> > Inner quote\n> \n> After inner",
   "blockquotes-nested|default|teams|text/html": "<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Outer quote</p>\n<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Inner quote</p>\n</blockquote>\n<p>After inner</p>\n</blockquote>",
   "blockquotes-nested|default|telegram|text/rtf": null,
   "blockquotes-nested|default|word|text/html": "<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Outer quote</p>\n<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Inner quote</p>\n</blockquote>\n<p>After inner</p>\n</blockquote>",
+  "blockquotes-nested|source-url-and-unicode|discord|metrics": {
+    "outputLength": 49,
+    "sourceCodeUnits": 47,
+    "unit": "code-points"
+  },
+  "blockquotes-nested|source-url-and-unicode|discord|text/plain": "> Outer quote\n> \n> > Inner quote\n> \n> After inner",
   "blockquotes-nested|source-url-and-unicode|teams|text/html": "<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Outer quote</p>\n<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Inner quote</p>\n</blockquote>\n<p>After inner</p>\n</blockquote>",
   "blockquotes-nested|source-url-and-unicode|telegram|text/rtf": null,
   "blockquotes-nested|source-url-and-unicode|word|text/html": "<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Outer quote</p>\n<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Inner quote</p>\n</blockquote>\n<p>After inner</p>\n</blockquote>",
+  "blockquotes-nested|with-source-url|discord|metrics": {
+    "outputLength": 49,
+    "sourceCodeUnits": 47,
+    "unit": "code-points"
+  },
+  "blockquotes-nested|with-source-url|discord|text/plain": "> Outer quote\n> \n> > Inner quote\n> \n> After inner",
   "blockquotes-nested|with-source-url|teams|text/html": "<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Outer quote</p>\n<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Inner quote</p>\n</blockquote>\n<p>After inner</p>\n</blockquote>",
   "blockquotes-nested|with-source-url|telegram|text/rtf": null,
   "blockquotes-nested|with-source-url|word|text/html": "<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Outer quote</p>\n<blockquote style=\"border-left: 3px solid rgba(127, 127, 127, 0.45); margin: 8px 0; padding-left: 12px; opacity: 0.85;\">\n<p>Inner quote</p>\n</blockquote>\n<p>After inner</p>\n</blockquote>",
@@ -245,9 +269,13 @@
   "code-blocks-and-backticks|with-source-url|telegram|text/plain": "Inline a`b and `plain`.\n\n```rust\nfn main() {\n    println!(\"<hello> & \t0\");\n}\n```\n\n````\nFence with ``` inside\n````",
   "code-blocks-and-backticks|with-source-url|telegram|text/rtf": null,
   "code-blocks-and-backticks|with-source-url|word|text/html": "<p>Inline <code style=\"font-family: Consolas, monospace; background-color: rgba(127, 127, 127, 0.14);\">a`b</code> and <code style=\"font-family: Consolas, monospace; background-color: rgba(127, 127, 127, 0.14);\">plain</code>.</p>\n<pre style=\"font-family: Consolas, monospace; white-space: pre; background-color: rgba(127, 127, 127, 0.14);\"><code class=\"language-rust\" style=\"font-family: Consolas, monospace; background-color: rgba(127, 127, 127, 0.14);\">fn main() {\n    println!(\"&#x3C;hello> &#x26; \t0\");\n}\n</code></pre>\n<pre style=\"font-family: Consolas, monospace; white-space: pre; background-color: rgba(127, 127, 127, 0.14);\"><code style=\"font-family: Consolas, monospace; background-color: rgba(127, 127, 127, 0.14);\">Fence with ``` inside\n</code></pre>",
+  "footnotes-and-hr|decorative-unicode|discord|text/plain": "Alpha\\[1] and beta\\[2] and again\\[1].\n\n———\n\n\\[2] First defined\n\n\\[1] First referenced",
   "footnotes-and-hr|decorative-unicode|telegram|text/rtf": null,
+  "footnotes-and-hr|default|discord|text/plain": "Alpha\\[1] and beta\\[2] and again\\[1].\n\n———\n\n\\[2] First defined\n\n\\[1] First referenced",
   "footnotes-and-hr|default|telegram|text/rtf": null,
+  "footnotes-and-hr|source-url-and-unicode|discord|text/plain": "Alpha\\[1] and beta\\[2] and again\\[1].\n\n———\n\n\\[2] First defined\n\n\\[1] First referenced",
   "footnotes-and-hr|source-url-and-unicode|telegram|text/rtf": null,
+  "footnotes-and-hr|with-source-url|discord|text/plain": "Alpha\\[1] and beta\\[2] and again\\[1].\n\n———\n\n\\[2] First defined\n\n\\[1] First referenced",
   "footnotes-and-hr|with-source-url|telegram|text/rtf": null,
   "headings-and-styles|decorative-unicode|signal|text/signal": "<strong>Heading 1</strong><br><br><strong>Heading 2</strong><br><br><strong>Heading 4</strong><br><br><strong>Bold</strong>, <em>italic</em>, <em><strong>bold italic</strong></em>, <s>strike</s>, <span data-monospace=\"true\">inline &lt;code &amp;&gt;</span>.<br><br><strong>Bold inside heading and <em>italic</em></strong>",
   "headings-and-styles|decorative-unicode|slack-api|metrics": {
@@ -707,124 +735,360 @@
     "unit": "code-points"
   },
   "tables-gfm-and-html|decorative-unicode|discord|text/plain": "```\nName | Value | Link\n---- | ----- | -------------------------------\nA|B  | x < y | Docs (https://example.org/docs)\nCafé | 100%  | Plain\n```\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|decorative-unicode|facebook|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|decorative-unicode|facebook|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 𝟭𝟬𝟬% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|decorative-unicode|plain-text|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|decorative-unicode|plain-text|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|decorative-unicode|reddit|metrics": {
     "outputLength": 246,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|decorative-unicode|reddit|text/plain": "| Name | Value    | Link                             |\n| ---- | -------- | -------------------------------- |\n| A\\|B | `x < y`  | [Docs](https://example.org/docs) |\n| Café | **100%** | Plain                            |\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|decorative-unicode|rich-text|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|decorative-unicode|rich-text|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|decorative-unicode|signal|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|decorative-unicode|signal|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|decorative-unicode|signal|text/signal": "Name | Value | Link<br>A|B | <span data-monospace=\"true\">x &lt; y</span> | Docs (https://example.org/docs)<br>Café | <strong>100%</strong> | Plain<br><br>Raw CaptionH1H2<br>A<br>BBad OK",
   "tables-gfm-and-html|decorative-unicode|slack-api|metrics": {
     "outputLength": 127,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|decorative-unicode|slack-api|text/plain": "```\nName | Value | Link\nA|B | `x &lt; y` | <https://example.org/docs|Docs>\nCafé | *100%* | Plain\n```\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|decorative-unicode|slack-paste|metrics": {
+    "outputLength": 144,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
   "tables-gfm-and-html|decorative-unicode|slack-paste|text/html": "<pre><code>Name | Value | Link\n---- | ----- | -------------------------------\nA|B  | x &#x3C; y | Docs (https://example.org/docs)\nCafé | 100%  | Plain</code></pre>\n<pre><code>Raw Caption\nH1  | H2\n--- | -------------------------------\nA B | Bad OK (https://example.org/ok)</code></pre>",
+  "tables-gfm-and-html|decorative-unicode|slack-paste|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw Caption\nH1 | H2\nA B | Bad OK (https://example.org/ok)",
+  "tables-gfm-and-html|decorative-unicode|sms|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|decorative-unicode|sms|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|decorative-unicode|teams|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
   "tables-gfm-and-html|decorative-unicode|teams|text/html": "<table style=\"border-collapse: collapse;\">\n<thead>\n<tr>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Name</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Value</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Link</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">A|B</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><code style=\"font-family: monospace; background-color: rgba(127, 127, 127, 0.14);\">x &#x3C; y</code></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><a href=\"https://example.org/docs\">Docs</a></td>\n</tr>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Café</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><strong>100%</strong></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Plain</td>\n</tr>\n</tbody>\n</table>\n<table style=\"border-collapse: collapse;\">Raw Caption<tbody><tr><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H1</th><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H2</th></tr><tr><td style=\"border: 1px solid #999; padding: 4px 8px;\">A<br>B</td><td style=\"border: 1px solid #999; padding: 4px 8px;\"><a>Bad</a> <a href=\"https://example.org/ok\">OK</a></td></tr></tbody></table>",
+  "tables-gfm-and-html|decorative-unicode|teams|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|decorative-unicode|telegram|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|decorative-unicode|telegram|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 𝟭𝟬𝟬% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|decorative-unicode|telegram|text/rtf": null,
+  "tables-gfm-and-html|decorative-unicode|twitter|metrics": {
+    "limit": 280,
+    "outputLength": 114,
+    "sourceCodeUnits": 313,
+    "unit": "x-weighted-characters"
+  },
+  "tables-gfm-and-html|decorative-unicode|twitter|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 𝟭𝟬𝟬% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|decorative-unicode|whatsapp|metrics": {
     "outputLength": 167,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|decorative-unicode|whatsapp|text/plain": "```Name | Value | Link\n---- | ----- | -------------------------------\nA|B  | x < y | Docs (https://example.org/docs)\nCafé | 100%  | Plain```\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|decorative-unicode|word|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
   "tables-gfm-and-html|decorative-unicode|word|text/html": "<table style=\"border-collapse: collapse; border: 1px solid #999;\">\n<thead>\n<tr>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Name</th>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Value</th>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Link</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">A|B</td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><code style=\"font-family: Consolas, monospace; background-color: rgba(127, 127, 127, 0.14);\">x &#x3C; y</code></td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><a href=\"https://example.org/docs\">Docs</a></td>\n</tr>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">Café</td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><strong>100%</strong></td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">Plain</td>\n</tr>\n</tbody>\n</table>\n<table style=\"border-collapse: collapse; border: 1px solid #999;\">Raw Caption<tbody><tr><th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">H1</th><th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">H2</th></tr><tr><td style=\"border: 1px solid #999; padding: 4pt 6pt;\">A<br>B</td><td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><a>Bad</a> <a href=\"https://example.org/ok\">OK</a></td></tr></tbody></table>",
+  "tables-gfm-and-html|decorative-unicode|word|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|default|discord|metrics": {
     "outputLength": 169,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|default|discord|text/plain": "```\nName | Value | Link\n---- | ----- | -------------------------------\nA|B  | x < y | Docs (https://example.org/docs)\nCafé | 100%  | Plain\n```\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|default|facebook|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|default|facebook|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|default|plain-text|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|default|plain-text|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|default|reddit|metrics": {
     "outputLength": 246,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|default|reddit|text/plain": "| Name | Value    | Link                             |\n| ---- | -------- | -------------------------------- |\n| A\\|B | `x < y`  | [Docs](https://example.org/docs) |\n| Café | **100%** | Plain                            |\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|default|rich-text|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|default|rich-text|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|default|signal|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|default|signal|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|default|signal|text/signal": "Name | Value | Link<br>A|B | <span data-monospace=\"true\">x &lt; y</span> | Docs (https://example.org/docs)<br>Café | <strong>100%</strong> | Plain<br><br>Raw CaptionH1H2<br>A<br>BBad OK",
   "tables-gfm-and-html|default|slack-api|metrics": {
     "outputLength": 127,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|default|slack-api|text/plain": "```\nName | Value | Link\nA|B | `x &lt; y` | <https://example.org/docs|Docs>\nCafé | *100%* | Plain\n```\n\nRaw CaptionH1H2\nA\nBBad OK",
-  "tables-gfm-and-html|default|slack-paste|text/html": "<pre><code>Name | Value | Link\n---- | ----- | -------------------------------\nA|B  | x &#x3C; y | Docs (https://example.org/docs)\nCafé | 100%  | Plain</code></pre>\n<pre><code>Raw Caption\nH1  | H2\n--- | -------------------------------\nA B | Bad OK (https://example.org/ok)</code></pre>",
-  "tables-gfm-and-html|default|teams|text/html": "<table style=\"border-collapse: collapse;\">\n<thead>\n<tr>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Name</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Value</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Link</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">A|B</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><code style=\"font-family: monospace; background-color: rgba(127, 127, 127, 0.14);\">x &#x3C; y</code></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><a href=\"https://example.org/docs\">Docs</a></td>\n</tr>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Café</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><strong>100%</strong></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Plain</td>\n</tr>\n</tbody>\n</table>\n<table style=\"border-collapse: collapse;\">Raw Caption<tbody><tr><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H1</th><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H2</th></tr><tr><td style=\"border: 1px solid #999; padding: 4px 8px;\">A<br>B</td><td style=\"border: 1px solid #999; padding: 4px 8px;\"><a>Bad</a> <a href=\"https://example.org/ok\">OK</a></td></tr></tbody></table>",
-  "tables-gfm-and-html|default|telegram|metrics": {
-    "outputLength": 119,
+  "tables-gfm-and-html|default|slack-paste|metrics": {
+    "outputLength": 144,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
-  "tables-gfm-and-html|default|telegram|text/plain": "Name | Value | Link\nA\\|B | `x < y` | Docs (https://example.org/docs)\nCafé | **100%** | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|default|slack-paste|text/html": "<pre><code>Name | Value | Link\n---- | ----- | -------------------------------\nA|B  | x &#x3C; y | Docs (https://example.org/docs)\nCafé | 100%  | Plain</code></pre>\n<pre><code>Raw Caption\nH1  | H2\n--- | -------------------------------\nA B | Bad OK (https://example.org/ok)</code></pre>",
+  "tables-gfm-and-html|default|slack-paste|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw Caption\nH1 | H2\nA B | Bad OK (https://example.org/ok)",
+  "tables-gfm-and-html|default|sms|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|default|sms|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|default|teams|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|default|teams|text/html": "<table style=\"border-collapse: collapse;\">\n<thead>\n<tr>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Name</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Value</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Link</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">A|B</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><code style=\"font-family: monospace; background-color: rgba(127, 127, 127, 0.14);\">x &#x3C; y</code></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><a href=\"https://example.org/docs\">Docs</a></td>\n</tr>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Café</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><strong>100%</strong></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Plain</td>\n</tr>\n</tbody>\n</table>\n<table style=\"border-collapse: collapse;\">Raw Caption<tbody><tr><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H1</th><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H2</th></tr><tr><td style=\"border: 1px solid #999; padding: 4px 8px;\">A<br>B</td><td style=\"border: 1px solid #999; padding: 4px 8px;\"><a>Bad</a> <a href=\"https://example.org/ok\">OK</a></td></tr></tbody></table>",
+  "tables-gfm-and-html|default|teams|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|default|telegram|metrics": {
+    "outputLength": 118,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|default|telegram|text/plain": "Name | Value | Link\nA|B | `x < y` | Docs (https://example.org/docs)\nCafé | **100%** | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|default|telegram|text/rtf": null,
+  "tables-gfm-and-html|default|twitter|metrics": {
+    "limit": 280,
+    "outputLength": 111,
+    "sourceCodeUnits": 313,
+    "unit": "x-weighted-characters"
+  },
+  "tables-gfm-and-html|default|twitter|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|default|whatsapp|metrics": {
     "outputLength": 167,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|default|whatsapp|text/plain": "```Name | Value | Link\n---- | ----- | -------------------------------\nA|B  | x < y | Docs (https://example.org/docs)\nCafé | 100%  | Plain```\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|default|word|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
   "tables-gfm-and-html|default|word|text/html": "<table style=\"border-collapse: collapse; border: 1px solid #999;\">\n<thead>\n<tr>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Name</th>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Value</th>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Link</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">A|B</td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><code style=\"font-family: Consolas, monospace; background-color: rgba(127, 127, 127, 0.14);\">x &#x3C; y</code></td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><a href=\"https://example.org/docs\">Docs</a></td>\n</tr>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">Café</td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><strong>100%</strong></td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">Plain</td>\n</tr>\n</tbody>\n</table>\n<table style=\"border-collapse: collapse; border: 1px solid #999;\">Raw Caption<tbody><tr><th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">H1</th><th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">H2</th></tr><tr><td style=\"border: 1px solid #999; padding: 4pt 6pt;\">A<br>B</td><td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><a>Bad</a> <a href=\"https://example.org/ok\">OK</a></td></tr></tbody></table>",
+  "tables-gfm-and-html|default|word|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|source-url-and-unicode|discord|metrics": {
     "outputLength": 169,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|source-url-and-unicode|discord|text/plain": "```\nName | Value | Link\n---- | ----- | -------------------------------\nA|B  | x < y | Docs (https://example.org/docs)\nCafé | 100%  | Plain\n```\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|source-url-and-unicode|facebook|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|source-url-and-unicode|facebook|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 𝟭𝟬𝟬% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|source-url-and-unicode|plain-text|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|source-url-and-unicode|plain-text|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|source-url-and-unicode|reddit|metrics": {
     "outputLength": 246,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|source-url-and-unicode|reddit|text/plain": "| Name | Value    | Link                             |\n| ---- | -------- | -------------------------------- |\n| A\\|B | `x < y`  | [Docs](https://example.org/docs) |\n| Café | **100%** | Plain                            |\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|source-url-and-unicode|rich-text|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|source-url-and-unicode|rich-text|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|source-url-and-unicode|signal|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|source-url-and-unicode|signal|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|source-url-and-unicode|signal|text/signal": "Name | Value | Link<br>A|B | <span data-monospace=\"true\">x &lt; y</span> | Docs (https://example.org/docs)<br>Café | <strong>100%</strong> | Plain<br><br>Raw CaptionH1H2<br>A<br>BBad OK",
   "tables-gfm-and-html|source-url-and-unicode|slack-api|metrics": {
     "outputLength": 127,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|source-url-and-unicode|slack-api|text/plain": "```\nName | Value | Link\nA|B | `x &lt; y` | <https://example.org/docs|Docs>\nCafé | *100%* | Plain\n```\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|source-url-and-unicode|slack-paste|metrics": {
+    "outputLength": 144,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
   "tables-gfm-and-html|source-url-and-unicode|slack-paste|text/html": "<pre><code>Name | Value | Link\n---- | ----- | -------------------------------\nA|B  | x &#x3C; y | Docs (https://example.org/docs)\nCafé | 100%  | Plain</code></pre>\n<pre><code>Raw Caption\nH1  | H2\n--- | -------------------------------\nA B | Bad OK (https://example.org/ok)</code></pre>",
+  "tables-gfm-and-html|source-url-and-unicode|slack-paste|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw Caption\nH1 | H2\nA B | Bad OK (https://example.org/ok)",
+  "tables-gfm-and-html|source-url-and-unicode|sms|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|source-url-and-unicode|sms|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|source-url-and-unicode|teams|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
   "tables-gfm-and-html|source-url-and-unicode|teams|text/html": "<table style=\"border-collapse: collapse;\">\n<thead>\n<tr>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Name</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Value</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Link</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">A|B</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><code style=\"font-family: monospace; background-color: rgba(127, 127, 127, 0.14);\">x &#x3C; y</code></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><a href=\"https://example.org/docs\">Docs</a></td>\n</tr>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Café</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><strong>100%</strong></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Plain</td>\n</tr>\n</tbody>\n</table>\n<table style=\"border-collapse: collapse;\">Raw Caption<tbody><tr><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H1</th><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H2</th></tr><tr><td style=\"border: 1px solid #999; padding: 4px 8px;\">A<br>B</td><td style=\"border: 1px solid #999; padding: 4px 8px;\"><a>Bad</a> <a href=\"https://example.org/ok\">OK</a></td></tr></tbody></table>",
+  "tables-gfm-and-html|source-url-and-unicode|teams|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|source-url-and-unicode|telegram|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|source-url-and-unicode|telegram|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 𝟭𝟬𝟬% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|source-url-and-unicode|telegram|text/rtf": null,
+  "tables-gfm-and-html|source-url-and-unicode|twitter|metrics": {
+    "limit": 280,
+    "outputLength": 114,
+    "sourceCodeUnits": 313,
+    "unit": "x-weighted-characters"
+  },
+  "tables-gfm-and-html|source-url-and-unicode|twitter|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 𝟭𝟬𝟬% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|source-url-and-unicode|whatsapp|metrics": {
     "outputLength": 167,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|source-url-and-unicode|whatsapp|text/plain": "```Name | Value | Link\n---- | ----- | -------------------------------\nA|B  | x < y | Docs (https://example.org/docs)\nCafé | 100%  | Plain```\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|source-url-and-unicode|word|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
   "tables-gfm-and-html|source-url-and-unicode|word|text/html": "<table style=\"border-collapse: collapse; border: 1px solid #999;\">\n<thead>\n<tr>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Name</th>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Value</th>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Link</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">A|B</td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><code style=\"font-family: Consolas, monospace; background-color: rgba(127, 127, 127, 0.14);\">x &#x3C; y</code></td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><a href=\"https://example.org/docs\">Docs</a></td>\n</tr>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">Café</td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><strong>100%</strong></td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">Plain</td>\n</tr>\n</tbody>\n</table>\n<table style=\"border-collapse: collapse; border: 1px solid #999;\">Raw Caption<tbody><tr><th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">H1</th><th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">H2</th></tr><tr><td style=\"border: 1px solid #999; padding: 4pt 6pt;\">A<br>B</td><td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><a>Bad</a> <a href=\"https://example.org/ok\">OK</a></td></tr></tbody></table>",
+  "tables-gfm-and-html|source-url-and-unicode|word|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|with-source-url|discord|metrics": {
     "outputLength": 169,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|with-source-url|discord|text/plain": "```\nName | Value | Link\n---- | ----- | -------------------------------\nA|B  | x < y | Docs (https://example.org/docs)\nCafé | 100%  | Plain\n```\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|with-source-url|facebook|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|with-source-url|facebook|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|with-source-url|plain-text|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|with-source-url|plain-text|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|with-source-url|reddit|metrics": {
     "outputLength": 246,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|with-source-url|reddit|text/plain": "| Name | Value    | Link                             |\n| ---- | -------- | -------------------------------- |\n| A\\|B | `x < y`  | [Docs](https://example.org/docs) |\n| Café | **100%** | Plain                            |\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|with-source-url|rich-text|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|with-source-url|rich-text|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|with-source-url|signal|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|with-source-url|signal|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|with-source-url|signal|text/signal": "Name | Value | Link<br>A|B | <span data-monospace=\"true\">x &lt; y</span> | Docs (https://example.org/docs)<br>Café | <strong>100%</strong> | Plain<br><br>Raw CaptionH1H2<br>A<br>BBad OK",
   "tables-gfm-and-html|with-source-url|slack-api|metrics": {
     "outputLength": 127,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|with-source-url|slack-api|text/plain": "```\nName | Value | Link\nA|B | `x &lt; y` | <https://example.org/docs|Docs>\nCafé | *100%* | Plain\n```\n\nRaw CaptionH1H2\nA\nBBad OK",
-  "tables-gfm-and-html|with-source-url|slack-paste|text/html": "<pre><code>Name | Value | Link\n---- | ----- | -------------------------------\nA|B  | x &#x3C; y | Docs (https://example.org/docs)\nCafé | 100%  | Plain</code></pre>\n<pre><code>Raw Caption\nH1  | H2\n--- | -------------------------------\nA B | Bad OK (https://example.org/ok)</code></pre>",
-  "tables-gfm-and-html|with-source-url|teams|text/html": "<table style=\"border-collapse: collapse;\">\n<thead>\n<tr>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Name</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Value</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Link</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">A|B</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><code style=\"font-family: monospace; background-color: rgba(127, 127, 127, 0.14);\">x &#x3C; y</code></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><a href=\"https://example.org/docs\">Docs</a></td>\n</tr>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Café</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><strong>100%</strong></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Plain</td>\n</tr>\n</tbody>\n</table>\n<table style=\"border-collapse: collapse;\">Raw Caption<tbody><tr><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H1</th><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H2</th></tr><tr><td style=\"border: 1px solid #999; padding: 4px 8px;\">A<br>B</td><td style=\"border: 1px solid #999; padding: 4px 8px;\"><a>Bad</a> <a href=\"https://example.org/ok\">OK</a></td></tr></tbody></table>",
-  "tables-gfm-and-html|with-source-url|telegram|metrics": {
-    "outputLength": 119,
+  "tables-gfm-and-html|with-source-url|slack-paste|metrics": {
+    "outputLength": 144,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
-  "tables-gfm-and-html|with-source-url|telegram|text/plain": "Name | Value | Link\nA\\|B | `x < y` | Docs (https://example.org/docs)\nCafé | **100%** | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|with-source-url|slack-paste|text/html": "<pre><code>Name | Value | Link\n---- | ----- | -------------------------------\nA|B  | x &#x3C; y | Docs (https://example.org/docs)\nCafé | 100%  | Plain</code></pre>\n<pre><code>Raw Caption\nH1  | H2\n--- | -------------------------------\nA B | Bad OK (https://example.org/ok)</code></pre>",
+  "tables-gfm-and-html|with-source-url|slack-paste|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw Caption\nH1 | H2\nA B | Bad OK (https://example.org/ok)",
+  "tables-gfm-and-html|with-source-url|sms|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|with-source-url|sms|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|with-source-url|teams|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|with-source-url|teams|text/html": "<table style=\"border-collapse: collapse;\">\n<thead>\n<tr>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Name</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Value</th>\n<th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">Link</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">A|B</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><code style=\"font-family: monospace; background-color: rgba(127, 127, 127, 0.14);\">x &#x3C; y</code></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><a href=\"https://example.org/docs\">Docs</a></td>\n</tr>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Café</td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\"><strong>100%</strong></td>\n<td style=\"border: 1px solid #999; padding: 4px 8px;\">Plain</td>\n</tr>\n</tbody>\n</table>\n<table style=\"border-collapse: collapse;\">Raw Caption<tbody><tr><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H1</th><th style=\"border: 1px solid #999; padding: 4px 8px; text-align: left;\">H2</th></tr><tr><td style=\"border: 1px solid #999; padding: 4px 8px;\">A<br>B</td><td style=\"border: 1px solid #999; padding: 4px 8px;\"><a>Bad</a> <a href=\"https://example.org/ok\">OK</a></td></tr></tbody></table>",
+  "tables-gfm-and-html|with-source-url|teams|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|with-source-url|telegram|metrics": {
+    "outputLength": 118,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
+  "tables-gfm-and-html|with-source-url|telegram|text/plain": "Name | Value | Link\nA|B | `x < y` | Docs (https://example.org/docs)\nCafé | **100%** | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|with-source-url|telegram|text/rtf": null,
+  "tables-gfm-and-html|with-source-url|twitter|metrics": {
+    "limit": 280,
+    "outputLength": 111,
+    "sourceCodeUnits": 313,
+    "unit": "x-weighted-characters"
+  },
+  "tables-gfm-and-html|with-source-url|twitter|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "tables-gfm-and-html|with-source-url|whatsapp|metrics": {
     "outputLength": 167,
     "sourceCodeUnits": 313,
     "unit": "code-points"
   },
   "tables-gfm-and-html|with-source-url|whatsapp|text/plain": "```Name | Value | Link\n---- | ----- | -------------------------------\nA|B  | x < y | Docs (https://example.org/docs)\nCafé | 100%  | Plain```\n\nRaw CaptionH1H2\nA\nBBad OK",
+  "tables-gfm-and-html|with-source-url|word|metrics": {
+    "outputLength": 112,
+    "sourceCodeUnits": 313,
+    "unit": "code-points"
+  },
   "tables-gfm-and-html|with-source-url|word|text/html": "<table style=\"border-collapse: collapse; border: 1px solid #999;\">\n<thead>\n<tr>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Name</th>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Value</th>\n<th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">Link</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">A|B</td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><code style=\"font-family: Consolas, monospace; background-color: rgba(127, 127, 127, 0.14);\">x &#x3C; y</code></td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><a href=\"https://example.org/docs\">Docs</a></td>\n</tr>\n<tr>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">Café</td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><strong>100%</strong></td>\n<td style=\"border: 1px solid #999; padding: 4pt 6pt;\">Plain</td>\n</tr>\n</tbody>\n</table>\n<table style=\"border-collapse: collapse; border: 1px solid #999;\">Raw Caption<tbody><tr><th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">H1</th><th style=\"border: 1px solid #999; background-color: rgba(127, 127, 127, 0.12); padding: 4pt 6pt; text-align: left;\">H2</th></tr><tr><td style=\"border: 1px solid #999; padding: 4pt 6pt;\">A<br>B</td><td style=\"border: 1px solid #999; padding: 4pt 6pt;\"><a>Bad</a> <a href=\"https://example.org/ok\">OK</a></td></tr></tbody></table>",
+  "tables-gfm-and-html|with-source-url|word|text/plain": "Name | Value | Link\nA|B | x < y | Docs (https://example.org/docs)\nCafé | 100% | Plain\n\nRaw CaptionH1H2\nA\nBBad OK",
   "telegram-rtf-unicode-and-tabs|decorative-unicode|reddit|text/plain": "# Café 🚀\n\n**Café ☕** `{x} \\b` [safe](https://example.com/café?q=\"x\"\\&y=z)\n\n      <script>\n    \t0",
   "telegram-rtf-unicode-and-tabs|decorative-unicode|teams|text/html": "<h1>Café 🚀</h1>\n<p><strong>Café ☕</strong> <code style=\"font-family: monospace; background-color: rgba(127, 127, 127, 0.14);\">{x} \\b</code> <a href=\"https://example.com/caf%C3%A9?q=%22x%22&#x26;y=z\">safe</a></p>\n<pre style=\"font-family: monospace; white-space: pre-wrap; background-color: rgba(127, 127, 127, 0.14);\"><code style=\"font-family: monospace; background-color: rgba(127, 127, 127, 0.14);\">  &#x3C;script>\n\t0\n</code></pre>",
   "telegram-rtf-unicode-and-tabs|decorative-unicode|telegram|text/rtf": null,

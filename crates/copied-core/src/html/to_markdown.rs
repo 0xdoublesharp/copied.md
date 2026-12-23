@@ -762,13 +762,27 @@ fn list(node: &Handle, depth: usize, ordered: bool, marks: Marks) -> Option<Node
     if depth >= MAX_HTML_DEPTH {
         return None;
     }
-    let mut children = Vec::new();
-    for item in node
-        .children
-        .borrow()
-        .iter()
-        .filter(|node| element(node) == Some("li"))
-    {
+    let mut children: Vec<Node> = Vec::new();
+    for item in node.children.borrow().iter() {
+        match element(item) {
+            Some("li") => {}
+            // Google Docs puts a nested list beside its item, not inside it.
+            Some(tag @ ("ul" | "ol")) => {
+                if let Some(nested) = list(item, depth + 1, tag == "ol", marks) {
+                    if let Some(Node::ListItem { children, .. }) = children.last_mut() {
+                        children.push(nested);
+                    } else {
+                        children.push(Node::ListItem {
+                            checked: None,
+                            spread: false,
+                            children: vec![nested],
+                        });
+                    }
+                }
+                continue;
+            }
+            _ => continue,
+        }
         let mut flow = Flow {
             task_item: true,
             ..Flow::default()

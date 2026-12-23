@@ -337,6 +337,16 @@ fn covers_inline_css_math_table_and_depth_edge_cases() {
 }
 
 #[test]
+fn lists_beside_their_parent_item_stay_nested() {
+    // Google Docs clipboard structure.
+    let result =
+        html_to_markdown("<ul><li>a</li><ul><li>b</li><ol><li>c</li></ol></ul><li>d</li></ul>");
+    assert_eq!(result, "- a\n  - b\n    1. c\n- d");
+    let orphan = html_to_markdown("<ol><ul><li>a</li></ul><li>b</li></ol>");
+    assert_eq!(orphan, "1. - a\n2. b");
+}
+
+#[test]
 fn reads_character_data_only_in_foreign_elements() {
     assert_eq!(
         html_to_markdown("<p>a</p><math><mtext><![CDATA[x<y]]></mtext></math>"),

@@ -104,6 +104,8 @@ it('accepts exact supported HTTPS hosts and respects visibility', async () => {
   expect(webAppTarget('https://app.slack.com/client')).toBe('slack-paste');
   expect(webAppTarget('https://mail.google.com/')).toBe('rich-text');
   expect(webAppTarget('https://www.reddit.com/')).toBe('reddit');
+  expect(webAppTarget('https://old.reddit.com/')).toBe('reddit');
+  expect(webAppTarget('https://teams.cloud.microsoft/')).toBe('teams');
   for (const input of [
     undefined,
     'bad',

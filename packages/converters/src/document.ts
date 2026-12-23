@@ -8,6 +8,16 @@ import { SKIP, visit } from 'unist-util-visit';
 import type { Diagnostic } from './types';
 
 const parser = unified().use(remarkParse).use(remarkGfm);
+const phrasingParents = new Set([
+  'paragraph',
+  'heading',
+  'tableCell',
+  'strong',
+  'emphasis',
+  'delete',
+  'link',
+  'linkReference',
+]);
 const allowedProtocols = new Set(['http:', 'https:', 'mailto:']);
 
 export function safeUrl(value: string, sourceUrl?: string): string | undefined {
@@ -84,6 +94,20 @@ export function readMarkdown(markdown: string, sourceUrl?: string) {
       if (!definitions.has(node.identifier)) definitions.set(node.identifier, node);
       (parent as Parent).children.splice(index!, 1);
       return [SKIP, index!];
+    });
+  }
+
+  // The source newline that usually follows an inline tag belongs to the same
+  // break and would otherwise add a blank line.
+  if (/<br/i.test(markdown)) {
+    visit(tree, 'html', (node, index, parent) => {
+      const siblings = (parent as Parent).children;
+      if (!/^<br\s*\/?>$/i.test(node.value) || !phrasingParents.has(parent!.type)) return;
+      siblings[index!] = { type: 'break' };
+      const next = siblings[index! + 1];
+      if (next?.type !== 'text') return;
+      next.value = next.value.trimStart();
+      if (!next.value) siblings.splice(index! + 1, 1);
     });
   }
 

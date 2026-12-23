@@ -11,6 +11,80 @@ const fixture = readFileSync(
 );
 
 describe('destination profiles', () => {
+  // Mirrored in crates/copied-core/tests/destinations.rs.
+  it.each([
+    ['a  \nb', 'a\nb', 'a  \nb'],
+    ['a<br>\nb<BR /> c', 'a\nb\nc', 'a  \nb  \nc'],
+    ['a<br>\n**b**<br>`c`<i>d</i>', 'a\n**b**\n`c`d', 'a  \n**b**  \n`c`d'],
+    ['a\n\n---\n\nb', 'a\n\n———\n\nb', 'a\n\n***\n\nb'],
+    ['> a\n>\n> b', '> a\n> \n> b', '> a\n>\n> b'],
+    ['### a<br>b', '### a b', '### a b'],
+    ['a\n`b`\n===', '# a `b`', '# a `b`'],
+    [
+      'a[^1]\n\n[^1]: **b** <https://x.test>',
+      'a\\[1]\n\n\\[1] **b** <https://x.test>',
+      'a\\[1]\n\n\\[1] **b** <https://x.test>',
+    ],
+    ['a[^1]\n\n[^1]: - b', 'a\\[1]\n\n\\[1]\n\n- b', 'a\\[1]\n\n\\[1]\n\n- b'],
+    ['a&#x20;', 'a', 'a&#x20;'],
+    ['`&#x20;` \\&#x20; b', '`&#x20;` \\&#x20; b', '`&#x20;` \\&#x20; b'],
+  ])('uses syntax that Discord and Reddit render for %j', (source, discord, reddit) => {
+    expect(convertMarkdown(source, 'discord').representations['text/plain']).toBe(discord);
+    expect(convertMarkdown(source, 'reddit').representations['text/plain']).toBe(reddit);
+  });
+
+  it.each([
+    ['ts title="a.ts"', 'ts'],
+    ['c++', 'c++'],
+    ['{r}', ''],
+    ['', ''],
+  ])('keeps only a bare Discord code language from %j', (info, language) => {
+    expect(
+      convertMarkdown('```' + info + '\n&#x20;\n```', 'discord').representations['text/plain'],
+    ).toBe('```' + language + '\n&#x20;\n```');
+  });
+
+  it('closes chat emphasis on each line', () => {
+    const source = '**a\nb** *c<br>d* ~~e\nf~~ [g\nh](https://x.test)';
+    expect(convertMarkdown(source, 'slack-api').representations['text/plain']).toBe(
+      '*a*\n*b* _c_\n_d_ ~e~\n~f~ <https://x.test|g h>',
+    );
+    expect(convertMarkdown(source, 'whatsapp').representations['text/plain']).toBe(
+      '*a*\n*b* _c_\n_d_ ~e~\n~f~ g\nh (https://x.test)',
+    );
+  });
+
+  it('does not repeat an address after its own text', () => {
+    const source = 'me@x.test www.x.test <https://x.test/?a=1&b=2> [x](https://x.test)';
+    const expected = 'me@x.test www.x.test https://x.test/?a=1&b=2 x (https://x.test)';
+    for (const target of ['plain-text', 'sms', 'telegram', 'whatsapp', 'signal'] as const)
+      expect(convertMarkdown(source, target).representations['text/plain']).toBe(expected);
+    expect(convertMarkdown(source, 'signal').representations['text/signal']).toBe(
+      expected.replace('&', '&amp;'),
+    );
+    expect(
+      convertMarkdown('**<https://x.test>**', 'twitter', { decorativeUnicode: true })
+        .representations['text/plain'],
+    ).toBe('https://x.test');
+    expect(
+      convertMarkdown(
+        '[localhost:3000](http://localhost:3000) [x.test](http://x.test)',
+        'plain-text',
+      ).representations['text/plain'],
+    ).toBe('localhost:3000 (http://localhost:3000) x.test (http://x.test)');
+  });
+
+  it('keeps table cells on one line without visible escapes', () => {
+    const source = '| a | b |\n|-|-|\n| x\\|y | `p\\|q`<br>z |';
+    for (const target of ['plain-text', 'sms', 'signal', 'telegram'] as const)
+      expect(convertMarkdown(source, target).representations['text/plain']).toBe(
+        'a | b\nx|y | p|q z',
+      );
+    expect(convertMarkdown('| a |\n|-|\n| x<br>y |', 'reddit').representations['text/plain']).toBe(
+      '| a   |\n| --- |\n| x y |',
+    );
+  });
+
   it('separates pasted task markers from formatted or unspaced labels', () => {
     const source =
       '<p><input type="checkbox" checked><strong>Done</strong></p>\n' +

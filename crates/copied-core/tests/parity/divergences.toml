@@ -203,3 +203,27 @@ empty first paragraph so Old Reddit parses their block structure.
 targets = ["reddit"]
 fields = ["text/plain", "metrics"]
 cases = ["whitespace-only", "clipboard-fidelity", "code-blocks-and-backticks", "telegram-rtf-unicode-and-tabs"]
+
+[[divergence]]
+id = "text-table-pipes"
+title = "Table cells keep literal pipes in text destinations"
+rationale = """
+None of these destinations parses `a | b` rows as a table, so the oracle's
+`\\|` escape was pasted with its backslash, including inside inline code.
+"""
+targets = ["rich-text", "plain-text", "slack-paste", "telegram", "signal", "facebook", "twitter", "sms", "teams", "word"]
+fields = ["text/plain", "text/signal", "metrics"]
+cases = ["tables-gfm-and-html"]
+
+[[divergence]]
+id = "discord-message-syntax"
+title = "Discord quotes and rules use syntax that Discord renders"
+rationale = """
+Discord ends a quote at a `>` without a following space, so a quote with two
+paragraphs broke at the blank line. It has no thematic breaks, and the
+asterisks of two `***` rules can turn the text between them bold. A line of
+dashes matches the other text destinations.
+"""
+targets = ["discord"]
+fields = ["text/plain", "metrics"]
+cases = ["blockquotes-nested", "footnotes-and-hr"]

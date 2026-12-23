@@ -7,7 +7,7 @@ use super::spoilers::{
     CLOSE_SPAN, OPEN_OMITTED, OPEN_SPAN, OPEN_SPOILER, is_spoiler_span, neutralize,
     partial_spoiler_start,
 };
-use super::text::{TextOptions, longest_streak, render_text};
+use super::text::{TextOptions, is_plain_language, longest_streak, render_text};
 use crate::ast::{Align, Node};
 use crate::document::footnote_numbers;
 use crate::html::dom::HElement;
@@ -135,6 +135,25 @@ impl Prepare<'_> {
         out
     }
 
+    fn footnote(&self, number: usize, children: Vec<Node>) -> Vec<Node> {
+        if !self.opts.improved {
+            let note = render_text(&children, sub_text_options(self.opts));
+            return vec![Node::Paragraph(vec![Node::Text(format!(
+                "[{number}] {note}"
+            ))])];
+        }
+        // Keep links, emphasis and code in the note as Markdown.
+        let mut blocks = self.flow(children);
+        if let Some(Node::Paragraph(first)) = blocks.first_mut() {
+            first.insert(0, Node::Text(format!("[{number}] ")));
+        } else {
+            let label = Node::Text(format!("[{number}]"));
+            blocks.insert(0, Node::Paragraph(vec![label]));
+        }
+        blocks
+    }
+
+    #[allow(clippy::too_many_lines)]
     fn nodes(&self, nodes: Vec<Node>) -> Vec<Node> {
         let mut out = Vec::with_capacity(nodes.len());
         for mut node in nodes {
@@ -160,11 +179,8 @@ impl Prepare<'_> {
                     identifier,
                     children,
                 } => {
-                    if let Some(number) = self.numbers.get(&identifier) {
-                        let note = render_text(&children, sub_text_options(self.opts));
-                        out.push(Node::Paragraph(vec![Node::Text(format!(
-                            "[{number}] {note}"
-                        ))]));
+                    if let Some(&number) = self.numbers.get(&identifier) {
+                        out.extend(self.footnote(number, children));
                     }
                 }
                 Node::Heading { depth, children } => {
@@ -173,9 +189,20 @@ impl Prepare<'_> {
                     } else {
                         depth
                     };
-                    out.push(Node::Heading {
-                        depth,
-                        children: self.nodes(children),
+                    let mut children = self.nodes(children);
+                    if self.opts.improved {
+                        join_lines(&mut children);
+                    }
+                    out.push(Node::Heading { depth, children });
+                }
+                Node::Code { value, lang, .. }
+                    if self.opts.improved && self.opts.flavor == Flavor::Discord =>
+                {
+                    // Discord prints the whole info string unless it is a bare language.
+                    out.push(Node::Code {
+                        value,
+                        lang: lang.filter(|lang| is_plain_language(lang)),
+                        meta: None,
                     });
                 }
                 Node::Table { align, children } if self.opts.flavor == Flavor::Discord => {
@@ -264,6 +291,23 @@ fn tighten_list(node: &mut Node) {
     }
 }
 
+/// Headings occupy one line in both destinations.
+fn join_lines(nodes: &mut [Node]) {
+    for node in nodes {
+        match node {
+            Node::Break => *node = Node::Text(" ".to_owned()),
+            Node::Text(value) | Node::InlineCode(value) if value.contains(['\r', '\n']) => {
+                *value = value.replace("\r\n", " ").replace(['\r', '\n'], " ");
+            }
+            other => {
+                if let Some(children) = other.children_mut() {
+                    join_lines(children);
+                }
+            }
+        }
+    }
+}
+
 fn images_to_text(nodes: Vec<Node>) -> Vec<Node> {
     nodes
         .into_iter()
@@ -299,6 +343,7 @@ fn aligned_table(table: &Node, opts: MarkdownOptions) -> String {
                         let paragraph =
                             Node::Paragraph(cell.children().cloned().unwrap_or_default());
                         render_text(std::slice::from_ref(&paragraph), sub_text_options(opts))
+                            .replace('\n', " ")
                     })
                     .collect()
             })
@@ -786,6 +831,8 @@ struct Serializer {
     encode_surrounding: Option<(bool, bool)>,
     clipboard: bool,
     indented_code: bool,
+    /// Destination syntax to use instead of the frozen `CommonMark` output.
+    flavor: Option<Flavor>,
 }
 
 impl Serializer {
@@ -795,6 +842,17 @@ impl Serializer {
 
     fn exit(&mut self) {
         self.stack.pop();
+    }
+
+    /// Discord shows character references literally, so it gets the character itself.
+    fn encoded(&self, ch: char) -> String {
+        if self.flavor != Some(Flavor::Discord) {
+            char_ref(ch)
+        } else if matches!(ch, '\r' | '\n') {
+            " ".to_owned()
+        } else {
+            ch.to_string()
+        }
     }
 
     fn safe(&self, input: &str, before: &str, after: &str, encode: &[char]) -> String {
@@ -872,7 +930,7 @@ impl Serializer {
             if is_ascii_punctuation(ch) && !encode.contains(&ch) {
                 result.push('\\');
             } else {
-                result.push_str(&char_ref(ch));
+                result.push_str(&self.encoded(ch));
                 start += 1;
             }
         }
@@ -974,7 +1032,7 @@ impl Serializer {
                 && value.starts_with(encode.as_str())
                 && let Some(ch) = encode.chars().next()
             {
-                value = format!("{}{}", char_ref(ch), &value[ch.len_utf8()..]);
+                value = format!("{}{}", self.encoded(ch), &value[ch.len_utf8()..]);
             }
             let surrounding = self.encode_surrounding.take();
             encode_after = None;
@@ -985,7 +1043,7 @@ impl Serializer {
                     && last.ends_with(ch)
                 {
                     last.truncate(last.len() - ch.len_utf8());
-                    last.push_str(&char_ref(ch));
+                    last.push_str(&self.encoded(ch));
                 }
                 if encode_after_flag {
                     encode_after = Some(after.clone());
@@ -1033,14 +1091,22 @@ impl Serializer {
                 value
             }
             Node::Heading { depth, children } => self.heading(*depth, children),
+            // Discord has no rules and reads the asterisks of two rules as bold markers.
+            Node::ThematicBreak if self.flavor == Some(Flavor::Discord) => "———".to_owned(),
             Node::ThematicBreak => "***".to_owned(),
             Node::Blockquote(children) => {
                 self.enter("blockquote");
                 let value = self.container_flow(children, None);
                 self.exit();
+                // Discord ends a quote at a marker without a space.
+                let empty = if self.flavor == Some(Flavor::Discord) {
+                    "> "
+                } else {
+                    ">"
+                };
                 indent_lines(&value, |line, _, blank| {
                     if blank {
-                        ">".to_owned()
+                        empty.to_owned()
                     } else {
                         format!("> {line}")
                     }
@@ -1079,7 +1145,14 @@ impl Serializer {
                         " ".to_owned()
                     }
                 } else {
-                    "\\\n".to_owned()
+                    match self.flavor {
+                        // Discord keeps every newline and shows the backslash.
+                        Some(Flavor::Discord) => "\n",
+                        // Old Reddit does not support backslash breaks.
+                        Some(Flavor::Reddit) => "  \n",
+                        None => "\\\n",
+                    }
+                    .to_owned()
                 }
             }
             Node::Link {
@@ -1143,7 +1216,7 @@ impl Serializer {
         if let Some(first) = value.chars().next()
             && matches!(first, '\t' | ' ')
         {
-            value = format!("{}{}", char_ref(first), &value[1..]);
+            value = format!("{}{}", self.encoded(first), &value[1..]);
         }
         self.exit();
         self.exit();
@@ -1174,7 +1247,7 @@ impl Serializer {
         let head = between.chars().next();
         let (open_inside, open_outside) = encode_info(info.before.chars().last(), head, marker);
         if open_inside && let Some(head) = head {
-            between = format!("{}{}", char_ref(head), &between[head.len_utf8()..]);
+            between = format!("{}{}", self.encoded(head), &between[head.len_utf8()..]);
         }
         let tail = between.chars().last();
         let (close_inside, close_outside) = encode_info(info.after.chars().next(), tail, marker);
@@ -1182,7 +1255,7 @@ impl Serializer {
             between = format!(
                 "{}{}",
                 &between[..between.len() - tail.len_utf8()],
-                char_ref(tail)
+                self.encoded(tail)
             );
         }
         self.exit();
@@ -1678,6 +1751,7 @@ pub(crate) fn render_markdown(children: &[Node], opts: MarkdownOptions) -> Strin
     .flow(children.to_vec());
     let mut serializer = Serializer {
         indented_code: opts.improved && opts.flavor == Flavor::Reddit,
+        flavor: opts.improved.then_some(opts.flavor),
         ..Serializer::default()
     };
     let output = serializer.root(&prepared);

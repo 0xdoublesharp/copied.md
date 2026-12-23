@@ -1099,6 +1099,122 @@ fn nested_links_from_foreign_content_are_unwrapped() {
     assert!(out.contains('s') && out.contains('t'));
 }
 
+#[test]
+fn discord_and_reddit_get_syntax_they_render() {
+    // Mirrored in packages/converters/src/__tests__/destinations.test.ts.
+    for (source, discord, reddit) in [
+        ("a  \nb", "a\nb", "a  \nb"),
+        ("a<br>\nb<BR /> c", "a\nb\nc", "a  \nb  \nc"),
+        (
+            "a<br>\n**b**<br>`c`<i>d</i>",
+            "a\n**b**\n`c`d",
+            "a  \n**b**  \n`c`d",
+        ),
+        ("a\n\n---\n\nb", "a\n\n———\n\nb", "a\n\n***\n\nb"),
+        ("> a\n>\n> b", "> a\n> \n> b", "> a\n>\n> b"),
+        ("### a<br>b", "### a b", "### a b"),
+        ("a\n`b`\n===", "# a `b`", "# a `b`"),
+        (
+            "a[^1]\n\n[^1]: **b** <https://x.test>",
+            "a\\[1]\n\n\\[1] **b** <https://x.test>",
+            "a\\[1]\n\n\\[1] **b** <https://x.test>",
+        ),
+        (
+            "a[^1]\n\n[^1]: - b",
+            "a\\[1]\n\n\\[1]\n\n- b",
+            "a\\[1]\n\n\\[1]\n\n- b",
+        ),
+        ("a&#x20;", "a", "a&#x20;"),
+        (
+            "`&#x20;` \\&#x20; b",
+            "`&#x20;` \\&#x20; b",
+            "`&#x20;` \\&#x20; b",
+        ),
+    ] {
+        assert_eq!(plain(source, CopyTarget::Discord), discord, "{source}");
+        assert_eq!(plain(source, CopyTarget::Reddit), reddit, "{source}");
+    }
+    for (info, language) in [
+        ("ts title=\"a.ts\"", "ts"),
+        ("c++", "c++"),
+        ("{r}", ""),
+        ("", ""),
+    ] {
+        assert_eq!(
+            plain(&format!("```{info}\n&#x20;\n```"), CopyTarget::Discord),
+            format!("```{language}\n&#x20;\n```")
+        );
+    }
+}
+
+#[test]
+fn chat_emphasis_closes_on_each_line() {
+    let source = "**a\nb** *c<br>d* ~~e\nf~~ [g\nh](https://x.test)";
+    assert_eq!(
+        plain(source, CopyTarget::SlackApi),
+        "*a*\n*b* _c_\n_d_ ~e~\n~f~ <https://x.test|g h>"
+    );
+    assert_eq!(
+        plain(source, CopyTarget::Whatsapp),
+        "*a*\n*b* _c_\n_d_ ~e~\n~f~ g\nh (https://x.test)"
+    );
+}
+
+#[test]
+fn addresses_are_not_repeated_after_their_own_text() {
+    let source = "me@x.test www.x.test <https://x.test/?a=1&b=2> [x](https://x.test)";
+    let expected = "me@x.test www.x.test https://x.test/?a=1&b=2 x (https://x.test)";
+    for target in [
+        CopyTarget::PlainText,
+        CopyTarget::Sms,
+        CopyTarget::Telegram,
+        CopyTarget::Whatsapp,
+        CopyTarget::Signal,
+    ] {
+        assert_eq!(plain(source, target), expected, "{target:?}");
+    }
+    assert_eq!(
+        reps(source, CopyTarget::Signal).signal.unwrap(),
+        expected.replace('&', "&amp;")
+    );
+    let unicode = ConversionOptions {
+        decorative_unicode: true,
+        ..ConversionOptions::default()
+    };
+    assert_eq!(
+        convert_markdown("**<https://x.test>**", CopyTarget::Twitter, &unicode)
+            .representations
+            .plain,
+        "https://x.test"
+    );
+    // A label that chat apps do not link by themselves keeps its URL.
+    assert_eq!(
+        plain(
+            "[localhost:3000](http://localhost:3000) [x.test](http://x.test)",
+            CopyTarget::PlainText
+        ),
+        "localhost:3000 (http://localhost:3000) x.test (http://x.test)"
+    );
+    assert!(plain(source, CopyTarget::SlackApi).starts_with("<mailto:me@x.test|me@x.test>"));
+}
+
+#[test]
+fn table_cells_stay_on_one_line_without_visible_escapes() {
+    let source = "| a | b |\n|-|-|\n| x\\|y | `p\\|q`<br>z |";
+    for target in [CopyTarget::PlainText, CopyTarget::Sms, CopyTarget::Signal] {
+        assert_eq!(plain(source, target), "a | b\nx|y | p|q z", "{target:?}");
+    }
+    assert_eq!(plain(source, CopyTarget::Telegram), "a | b\nx|y | `p|q` z");
+    assert_eq!(
+        plain(source, CopyTarget::Discord),
+        "```\na   | b\n--- | -----\nx|y | p|q z\n```"
+    );
+    assert_eq!(
+        plain("| a |\n|-|\n| x<br>y |", CopyTarget::Reddit),
+        "| a   |\n| --- |\n| x y |"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Parser regressions. The published `markdown` crate panics on these; the
 // expected HTML is what the TypeScript engine produces.
@@ -1136,4 +1252,15 @@ fn markdown_that_used_to_crash_the_parser_converts() {
             "{markdown:?}"
         );
     }
+}
+
+#[test]
+fn images_without_a_description_are_named() {
+    let image = "![](https://example.org/a.png)";
+    assert_eq!(
+        plain(image, CopyTarget::Discord),
+        "[Image](https://example.org/a.png)"
+    );
+    let table = plain(&format!("| a |\n| - |\n| {image} |"), CopyTarget::Discord);
+    assert!(table.contains("Image"), "{table}");
 }

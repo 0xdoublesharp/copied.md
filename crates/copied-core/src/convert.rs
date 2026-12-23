@@ -1,6 +1,7 @@
 //! `convertMarkdown` (`conversion.ts`).
 
 use crate::FormatProfile;
+use crate::ast::html_breaks;
 use crate::document::{Document, has_images, read_markdown};
 use crate::html::{Destination, render_rich_html};
 use crate::render::markdown::{Flavor, MarkdownOptions, render_markdown};
@@ -167,6 +168,11 @@ fn render(
         resolved.text
     };
 
+    let text_children = if improved {
+        html_breaks(children)
+    } else {
+        std::borrow::Cow::Borrowed(children.as_slice())
+    };
     let mut representations = ClipboardPayload::default();
     let plain = match target {
         CopyTarget::Discord | CopyTarget::Reddit => {
@@ -176,7 +182,7 @@ fn render(
                 (Flavor::Reddit, Surface::Reddit)
             };
             let raw = render_markdown(
-                children,
+                &text_children,
                 MarkdownOptions {
                     flavor,
                     improved,
@@ -189,7 +195,7 @@ fn render(
         CopyTarget::HtmlSource => String::new(),
         _ => {
             let raw = render_text(
-                children,
+                &text_children,
                 TextOptions {
                     profile,
                     slack_api: target == CopyTarget::SlackApi,
@@ -231,11 +237,11 @@ fn render(
         if !improved && !representations.plain.is_empty() {
             representations.rtf = Some(render_text(children, telegram(Telegram::Rtf)));
         }
-        let html = render_text(children, telegram(Telegram::Html));
+        let html = render_text(&text_children, telegram(Telegram::Html));
         representations.html = Some(resolve(html, Surface::TelegramHtml));
     } else if target == CopyTarget::Signal {
         let html = render_text(
-            children,
+            &text_children,
             TextOptions {
                 signal: true,
                 profile,

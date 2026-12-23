@@ -5,6 +5,7 @@
 //! document pass can resolve references in place.
 
 use markdown::mdast;
+use std::borrow::Cow;
 
 /// GFM table column alignment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,6 +153,60 @@ pub(crate) fn walk<'a>(nodes: &'a [Node], visit: &mut dyn FnMut(&'a Node)) {
 }
 
 /// Maximum depth of a `markdown-rs` tree, measured iteratively before conversion.
+fn is_html_break(node: &Node) -> bool {
+    matches!(node, Node::Html(source)
+        if source
+            .strip_prefix('<')
+            .and_then(|tag| tag.strip_suffix('>'))
+            .is_some_and(|tag| tag.trim_end_matches('/').trim_ascii_end().eq_ignore_ascii_case("br")))
+}
+
+/// Turns inline `<br>` tags into hard breaks. The source newline that usually
+/// follows the tag belongs to the same break and would otherwise add a blank line.
+/// Borrows the input when it has no such tag.
+pub(crate) fn html_breaks(nodes: &[Node]) -> Cow<'_, [Node]> {
+    fn convert(nodes: &mut Vec<Node>) {
+        let mut after_break = false;
+        nodes.retain_mut(|node| {
+            let trim = std::mem::take(&mut after_break);
+            if is_html_break(node) {
+                *node = Node::Break;
+                after_break = true;
+            } else if let Node::Text(value) = node {
+                if trim {
+                    *value = value.trim_start_matches([' ', '\t', '\r', '\n']).to_owned();
+                    return !value.is_empty();
+                }
+            } else {
+                descend(node);
+            }
+            true
+        });
+    }
+    fn descend(node: &mut Node) {
+        // A tag beside blocks is an HTML block, not a line break.
+        let flow = matches!(
+            node,
+            Node::Blockquote(_) | Node::ListItem { .. } | Node::FootnoteDefinition { .. }
+        );
+        if let Some(children) = node.children_mut() {
+            if flow {
+                children.iter_mut().for_each(descend);
+            } else {
+                convert(children);
+            }
+        }
+    }
+    let mut found = false;
+    walk(nodes, &mut |node| found |= is_html_break(node));
+    if !found {
+        return Cow::Borrowed(nodes);
+    }
+    let mut nodes = nodes.to_vec();
+    nodes.iter_mut().for_each(descend);
+    Cow::Owned(nodes)
+}
+
 pub(crate) fn mdast_depth(node: &mdast::Node) -> usize {
     let mut max = 0;
     let mut stack = vec![(node, 1)];

@@ -1,4 +1,4 @@
-import type { ListItem, Parent, PhrasingContent, Root, RootContent } from 'mdast';
+import type { Link, ListItem, Parent, PhrasingContent, Root, RootContent } from 'mdast';
 import { SKIP, visit } from 'unist-util-visit';
 import { tableAsText } from './clipboard-tables';
 import { footnoteNumbers, htmlText } from './document';
@@ -67,6 +67,20 @@ export function omitChatSpoilers(tree: Root, markdown: string) {
   return fallback.malformed ? 'warning' : 'info';
 }
 
+/**
+ * Whether the text alone still works as the address: the URL itself, an email
+ * address or a `www.` host. Other labels, such as `localhost:3000`, need the URL.
+ */
+function showsDestination({ children: [label, ...rest], url }: Link): boolean {
+  if (label?.type !== 'text' || rest.length > 0) return false;
+  const { value } = label;
+  return (
+    value === url ||
+    'mailto:' + value === url ||
+    (value.startsWith('www.') && 'http://' + value === url)
+  );
+}
+
 export function renderText(tree: Root, options: TextOptions = {}): string {
   const notes = footnoteNumbers(tree);
   const { slackApi, slackPaste, whatsapp, decorativeUnicode, telegram, signal } = options;
@@ -115,6 +129,12 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
     return url.startsWith('#') ? label : label + ' (' + escape(url) + ')';
   }
 
+  // Slack and WhatsApp formatting ends at a line break.
+  function mark(value: string, marker: string): string {
+    if (!chatMarkup) return value;
+    return value.replace(/^.*\S.*$/gm, (line) => marker + line + marker);
+  }
+
   function rawInline(source: string): string {
     if (signal) {
       if (/^<span(?:\s|>)/i.test(source)) {
@@ -157,19 +177,19 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
             const value = inline(node.children, { ...style, bold: true });
             if (style.bold && !signal) return value;
             if (html) return '<strong>' + value + '</strong>';
-            return chatMarkup ? '*' + value + '*' : value;
+            return mark(value, '*');
           }
           case 'emphasis': {
             const value = inline(node.children, { ...style, italic: true });
             if (style.italic && !signal) return value;
             if (html) return '<em>' + value + '</em>';
-            return chatMarkup ? '_' + value + '_' : value;
+            return mark(value, '_');
           }
           case 'delete': {
             const value = inline(node.children, { ...style, strike: true });
             if (style.strike && !signal) return value;
             if (html) return '<s>' + value + '</s>';
-            return chatMarkup ? '~' + value + '~' : value;
+            return mark(value, '~');
           }
           case 'inlineCode':
             if (signal) return '<span data-monospace="true">' + escape(node.value) + '</span>';
@@ -178,8 +198,13 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
             return chatMarkup && !node.value.includes('`')
               ? '`' + escape(node.value) + '`'
               : escape(node.value);
-          case 'link':
-            return link(inline(node.children, { ...style, insideLink: true }), node.url);
+          case 'link': {
+            // Decorative letters would break the address.
+            if (!slackApi && !rtf && telegram !== 'html' && showsDestination(node))
+              return inline(node.children);
+            const label = inline(node.children, { ...style, insideLink: true });
+            return link(slackApi ? label.replaceAll('\n', ' ') : label, node.url);
+          }
           case 'image': {
             const label = escape(node.alt || 'Image');
             return style.insideLink ? label : link(label, node.url);
@@ -221,7 +246,7 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
       case 'heading': {
         const value = inline(node.children, { bold: true });
         if (html) return '<strong>' + value + '</strong>';
-        return chatMarkup ? '*' + value + '*' : value;
+        return mark(value, '*');
       }
       case 'blockquote': {
         const content = blocks(node.children);
@@ -269,14 +294,7 @@ export function renderText(tree: Root, options: TextOptions = {}): string {
       case 'table': {
         const rows = node.children
           .map((row) =>
-            row.children
-              .map((cell) => {
-                const content = inline(cell.children);
-                return rtf || telegram === 'html' || slackApi
-                  ? content
-                  : content.replaceAll('|', '\\|');
-              })
-              .join(' | '),
+            row.children.map((cell) => inline(cell.children).replaceAll('\n', ' ')).join(' | '),
           )
           .join('\n');
         return slackApi ? '```\n' + rows + '\n```' : rows;

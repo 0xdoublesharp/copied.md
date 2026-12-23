@@ -306,7 +306,21 @@ impl Renderer {
         if self.html() {
             format!("<{html_tag}>{value}</{html_tag}>")
         } else if self.chat_markup() {
-            format!("{marker}{value}{marker}")
+            if !self.opts.improved {
+                return format!("{marker}{value}{marker}");
+            }
+            // Slack and WhatsApp formatting ends at a line break.
+            value
+                .split('\n')
+                .map(|line| {
+                    if js_trim(line).is_empty() {
+                        line.to_owned()
+                    } else {
+                        format!("{marker}{line}{marker}")
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
         } else {
             value
         }
@@ -351,6 +365,14 @@ impl Renderer {
                     out.push_str(&self.wrap_style(value, style, "s", '~'));
                 }
                 Node::InlineCode(value) => out.push_str(&self.inline_code(value)),
+                Node::Link { url, children, .. }
+                    if self.opts.improved
+                        && !(self.opts.slack_api || self.rtf() || self.telegram_html())
+                        && shows_destination(children, url) =>
+                {
+                    // Decorative letters would break the address.
+                    out.push_str(&self.inline(children, Style::default()));
+                }
                 Node::Link { url, children, .. } => {
                     let label = self.inline(
                         children,
@@ -359,7 +381,11 @@ impl Renderer {
                             ..style
                         },
                     );
-                    out.push_str(&self.link(&label, url));
+                    if self.opts.improved && self.opts.slack_api {
+                        out.push_str(&self.link(&label.replace('\n', " "), url));
+                    } else {
+                        out.push_str(&self.link(&label, url));
+                    }
                 }
                 Node::Image { url, alt, .. } => {
                     let label = self.escape(if alt.is_empty() { "Image" } else { alt });
@@ -489,10 +515,7 @@ impl Renderer {
         if self.telegram_markdown() {
             let fence = "`".repeat((longest_streak(value, '`') + 1).max(3));
             let language = language
-                .filter(|lang| {
-                    lang.bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"_+.#-".contains(&b))
-                })
+                .filter(|language| is_plain_language(language))
                 .unwrap_or_default();
             format!("{fence}{language}\n{}\n{fence}", self.escape(value))
         } else if self.opts.signal {
@@ -590,6 +613,9 @@ impl Renderer {
                             );
                             if escape_pipes {
                                 content.replace('|', "\\|")
+                            } else if self.opts.improved {
+                                // A row stays on its line.
+                                content.replace('\n', " ")
                             } else {
                                 content
                             }
@@ -615,8 +641,8 @@ impl Renderer {
                 return format!("```{}```", align_rows(&cells, true).join("\n"));
             }
         }
-        let escape_pipes =
-            !(self.rtf() || self.telegram_html() || (self.opts.improved && self.opts.slack_api));
+        // No text destination parses the row, so a backslash would only be visible.
+        let escape_pipes = !(self.opts.improved || self.rtf() || self.telegram_html());
         let text = self
             .cells(rows, escape_pipes)
             .iter()
@@ -629,6 +655,26 @@ impl Renderer {
             text
         }
     }
+}
+
+/// A fence language that chat apps recognize.
+pub(super) fn is_plain_language(language: &str) -> bool {
+    language
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"_+.#-".contains(&b))
+}
+
+/// Whether the text alone still works as the address: the URL itself, an email
+/// address or a `www.` host. Other labels, such as `localhost:3000`, need the URL.
+fn shows_destination(children: &[Node], url: &str) -> bool {
+    let [Node::Text(text)] = children else {
+        return false;
+    };
+    let url = match url.strip_prefix("http://") {
+        Some(host) if text.starts_with("www.") => host,
+        _ => url.strip_prefix("mailto:").unwrap_or(url),
+    };
+    url == text
 }
 
 pub(super) fn longest_streak(value: &str, ch: char) -> usize {
