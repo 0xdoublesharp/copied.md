@@ -1264,3 +1264,69 @@ fn images_without_a_description_are_named() {
     let table = plain(&format!("| a |\n| - |\n| {image} |"), CopyTarget::Discord);
     assert!(table.contains("Image"), "{table}");
 }
+
+/// Fixed inputs for paths the random invariants reach only on some runs.
+#[test]
+fn uncommon_syntax_has_stable_output() {
+    use CopyTarget::{Discord, HtmlSource, Reddit, Signal, Telegram, Whatsapp};
+    let spoiler = r#"<span data-spoiler="true">s</span>"#;
+    let cases = [
+        // U+0000 becomes the replacement character.
+        ("a\0*b*", HtmlSource, "<p>a\u{FFFD}<em>b</em></p>"),
+        // Unsafe reference links and images keep only their text.
+        (
+            "[*x*][r]\n\n[r]: javascript:alert(1)",
+            HtmlSource,
+            "<p><em>x</em></p>",
+        ),
+        ("![alt][r]\n\n[r]: javascript:x", HtmlSource, "<p>alt</p>"),
+        // CDATA inside foreign content is text.
+        ("<svg><![CDATA[x]]></svg>", HtmlSource, "<p>x</p>"),
+        // Fragments follow the prefix added to user IDs.
+        (
+            "<p id=\"s\">t</p>\n\n[y](#s)",
+            HtmlSource,
+            "<p id=\"user-content-s\">t</p>\n<p><a href=\"#user-content-s\">y</a></p>",
+        ),
+        (
+            "<p id=\"s\">t</p>\n\n[y](#user-content-s)",
+            HtmlSource,
+            "<p id=\"user-content-s\">t</p>\n<p><a href=\"#user-content-s\">y</a></p>",
+        ),
+        // Plain spans disappear, and comments leave no blank paragraph.
+        ("<div><span>a</span></div>", Discord, "a"),
+        ("<div><span>a</span></div>", Telegram, "a"),
+        ("<div><span>a</span></div>", Signal, "a"),
+        ("<!-- x -->\n\ntext", Discord, "text"),
+        // An unfinished spoiler tag hides everything after it.
+        (
+            "a <span data-spoiler=\"true",
+            Discord,
+            "a [spoiler omitted]",
+        ),
+        (
+            "a <span data-spoiler=\"true",
+            Telegram,
+            "a [spoiler omitted]",
+        ),
+        // Unclosed markers before a spoiler do not reveal or break it.
+        (&format!("~~ a {spoiler}"), Telegram, "~~ a ||s||"),
+        (&format!("\\*\\* a {spoiler}"), Telegram, "** a ||s||"),
+        // Character references keep emphasis next to letters and spaces valid.
+        ("(*&#32;x*)", Reddit, "(*&#x20;x*)"),
+        ("&#97;*&#32;x*", Reddit, "&#x61;*&#x20;x*"),
+        ("&amp;amp; \\&amp;", Reddit, "\\&amp; \\&amp;"),
+        ("!\\[a](b)", Reddit, "!\\[a]\\(b)"),
+        ("#", Reddit, "#"),
+        // A line break in inline code must not start a heading.
+        ("`a\r\n#b`", Reddit, "`a #b`"),
+        ("`a\n#b`", Reddit, "`a #b`"),
+        // Blank lines inside bold text get no markers.
+        ("**a<br><br>b**", Whatsapp, "*a*\n\n*b*"),
+        // A space alone on a line is written so Markdown keeps it.
+        ("**a\n&#32;<br>b**", Reddit, "**a\n&#x20;  \nb**"),
+    ];
+    for (markdown, target, expected) in cases {
+        assert_eq!(plain(markdown, target), expected, "{markdown:?} {target:?}");
+    }
+}
