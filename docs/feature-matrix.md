@@ -73,7 +73,7 @@ Each of the 10 dimensions is scored **0–10** (10 = category-leading).
 
 ## Items to verify for releases
 
-- Signed and notarized universal macOS downloads, Homebrew distribution, Mac App Store builds, the updater, and Windows and Linux installers. [Packaging guide](app-store-and-packaging.md)
+- Signed and notarized universal macOS downloads, Mac App Store builds, the updater, and Windows and Linux installers. [Packaging guide](app-store-and-packaging.md)
 - Live clipboard and shortcut behavior on Windows 11 and Wayland.
 - Reverse HTML conversion with live clipboard samples from Notion, Slack, ChatGPT, and Claude. [Paste checklist](paste-fidelity.md)
 

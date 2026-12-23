@@ -15,9 +15,13 @@ The Tauri v2 desktop app and native CLI use the same Rust conversion and clipboa
 | `copied-cli`       | Native `copied-md` CLI, cross-platform clipboard commands, stdio MCP server, and `copied-md-pasteboard` alias.                                                                                                                        | Uses `copied-clipboard`                                                                           |
 | `copied-wasm`      | Exposes `copied-core` through `wasm-bindgen`.                                                                                                                                                                                         | `wasm32-unknown-unknown`                                                                          |
 
-The desktop app lives in `apps/desktop`. `src-tauri` is a separate Cargo package with its own lockfile and is excluded from the root workspace, as is `fuzz/`. The Vue 3 picker, settings, and onboarding UI in `apps/desktop/ui` has its own pnpm lockfile.
+The desktop app lives in `apps/desktop`. `src-tauri` is a separate Cargo package with its own lockfile and is excluded from the root workspace, as are `fuzz/` and `tools/`. The Vue 3 picker, settings, and onboarding UI in `apps/desktop/ui` has its own pnpm lockfile.
 
 The platform-independent crates (`copied-codec`, `copied-core`, `copied-config`, and `copied-engine`) run on each CI operating system. CI enforces line coverage thresholds on Ubuntu.
+
+### Markdown parser
+
+`copied-core` parses Markdown with [`vendor/markdown`](../vendor/markdown/README.md), a copy of the `markdown` crate that builds the same syntax trees in linear time and fixes three crashes. Every Rust workspace selects it through `[patch.crates-io]`. Patches apply only in the workspace that declares them, so the crates set `publish = false`.
 
 ## Desktop windows and notifications
 
@@ -41,9 +45,13 @@ Copy feedback uses a native, non-activating `NSPanel` on macOS and the tray tool
 | Dark-mode-safe code/header/quote contrast and preserved GFM header alignment    | Teams, Word                           |
 | Visible `☑` / `☐` checkbox glyphs for task lists                                | Rich Text, Slack paste, Teams, Word   |
 | Raw HTML blocks kept as separate Markdown blocks                                | Discord, Reddit                       |
+| Footnotes keep their links, emphasis, and code                                  | Discord, Reddit                       |
+| Bold, italic, and strikethrough continue across line breaks                     | Slack API, WhatsApp                   |
 | Four-space-indented code blocks for Old and New Reddit                          | Reddit                                |
 
 Every target uses `safe_url` to keep fragments and allowed URL schemes (`http:`, `https:`, and `mailto:`). Relative links resolve against `sourceUrl` when supplied. Unresolved relative links produce a `relative-url` diagnostic, and rejected URL schemes produce `unsupported-url`.
+
+Raw HTML follows the current HTML standard, which keeps elements placed inside `<select>`. The TypeScript converter still drops them.
 
 ## Verification
 
@@ -51,6 +59,7 @@ Every target uses `safe_url` to keep fragments and allowed URL schemes (`http:`,
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Golden parity               | Compares oracle mode with 960 frozen TypeScript outputs and checks current output against the reviewed divergences and golden file.                                         | [Parity test](../crates/copied-core/tests/parity.rs), [oracle fixtures](../crates/copied-core/tests/golden/corpus.json), [current fixtures](../crates/copied-core/tests/parity/improved.json) |
 | Differential corpus         | Compares oracle mode with a generated TypeScript corpus supplied through `COPIED_ORACLE_JSON`. The test is opt-in.                                                          | `crates/copied-core/tests/differential.rs`                                                                                                                                                    |
+| Parser comparison           | Parses random Markdown with `vendor/markdown` and the published `markdown` crate and requires the same tree, positions included.                                            | `tools/markdown-compare`                                                                                                                                                                      |
 | Coverage                    | Requires 100% line coverage for `copied-codec`, `copied-config`, and `copied-engine`, and at least 98% for `copied-core`.                                                   | CI `rust` job on Ubuntu                                                                                                                                                                       |
 | Property tests (`proptest`) | Payload, metric, and determinism invariants across all targets; safe HTML; balanced RTF; fail-closed spoilers; codec round trips; config invariants; engine state machine.  | `crates/*/tests`, `crates/copied-config/src/tests.rs`                                                                                                                                         |
 | `cargo-fuzz`                | Seven libFuzzer targets: `convert_all_targets`, `safe_url`, `pickle_decode`, `cf_html_parse`, `rtf_roundtrip`, `config_migrate`, and `shortcut_parse`.                      | `fuzz/`                                                                                                                                                                                       |
@@ -59,7 +68,7 @@ Every target uses `safe_url` to keep fragments and allowed URL schemes (`http:`,
 
 ## Run the checks locally
 
-Run the workspace checks from the repository root. The pinned toolchain includes `rustfmt`, `clippy`, `llvm-tools-preview`, and `wasm32-unknown-unknown`. Install `cargo-llvm-cov` for the coverage command.
+Run the workspace checks from the repository root. The pinned toolchain includes `rustfmt`, `clippy`, `llvm-tools-preview`, and `wasm32-unknown-unknown`. Install `cargo-llvm-cov` 0.9.3 or later for the coverage command, since older versions miss test binaries built with this toolchain, and `cargo-deny` for the dependency check.
 
 ```sh
 cargo fmt --all -- --check
@@ -68,6 +77,8 @@ cargo test --workspace --locked
 cargo check -p copied-codec --no-default-features --locked
 cargo check --target wasm32-unknown-unknown -p copied-wasm --locked
 cargo llvm-cov --workspace --summary-only
+cargo deny --all-features check
+(cd tools/markdown-compare && cargo run --release --locked -- 30 1)
 ```
 
 Install a nightly toolchain and run `cargo install cargo-fuzz` before using the fuzz targets. Put corpora and artifacts outside the repository.

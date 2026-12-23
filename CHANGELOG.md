@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+### Desktop
+
+- Fixed the macOS menu bar icon staying black on a dark menu bar after the first copy.
+- An unreadable settings file now shows its location and the error instead of closing the app at launch. The file is never replaced.
+- History items expire after an hour even if the computer sleeps.
+- The filter shortcut shows Ctrl+K on Windows and Linux.
+
+### Formatting
+
+- **Discord**: fixed visible backslashes at line breaks, `&#x20;` codes, quotes that ended at a blank line, `***` rules and extra text after a code language.
+- **Discord and Reddit**: footnotes keep their links, emphasis and code. Headings with a line break stay headings. Reddit line breaks also work in Old Reddit.
+- **Slack API and WhatsApp**: bold, italic and strikethrough now work across line breaks.
+- Email addresses and `www` links are no longer repeated after their own text, and table cells no longer show `\|`.
+- `<br>` adds one line break instead of a blank line, and no longer splits a table row.
+- Rich text to Markdown keeps nested lists copied from Google Docs.
+- The browser extension recognizes more Outlook, Teams, Discord and Reddit addresses.
+
+### Performance and stability
+
+- Large documents convert many times faster in the desktop app and native CLI. A 400 KB table takes about 0.1 seconds instead of 7.
+- Fixed crashes on some unfinished Markdown, such as an unclosed code block in one list item followed by another item.
+- Updated all dependencies, including Tauri 2.13, and fixed every known security advisory in them.
+
 ## [2.1.0](https://github.com/0xdoublesharp/copied.md/releases/tag/v2.1.0) · 2026-12-11
 
 ### Desktop

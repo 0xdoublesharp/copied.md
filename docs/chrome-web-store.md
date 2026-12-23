@@ -14,15 +14,15 @@ Use the packaged 128 × 128 icon from `apps/browser-extension/src/public/icon-12
 
 ## Permission explanations
 
-| Permission                                                | How copied.md uses it                                                                                                          |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `contextMenus`                                            | Shows format choices when the user right-clicks selected text.                                                                 |
-| `activeTab`                                               | Lets the extension read selected text in the active tab when the user invokes a copy.                                          |
-| `clipboardWrite`                                          | Writes the selected format to the system clipboard.                                                                            |
-| `storage`                                                 | Keeps settings and the last-used output format on the device.                                                                  |
-| `scripting`                                               | Loads the copy script for a user-invoked copy and registers the script that adds reply buttons on chat sites the user enables. |
-| `offscreen`                                               | Provides a document for clipboard writes when the service worker has no page document.                                         |
-| `https://chatgpt.com/*`, `https://claude.ai/*` (optional) | Adds a **Copy as…** button to replies on the enabled site. Each site is off until the user grants access in Settings.          |
+| Permission                                                | How copied.md uses it                                                                                                                                         |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contextMenus`                                            | Shows format choices when the user right-clicks selected text.                                                                                                |
+| `activeTab`                                               | Lets the extension read selected text in the active tab when the user invokes a copy. If the user turns on web app detection, its hostname suggests a format. |
+| `clipboardWrite`                                          | Writes the selected format to the system clipboard.                                                                                                           |
+| `storage`                                                 | Keeps settings and the last-used output format on the device.                                                                                                 |
+| `scripting`                                               | Loads the copy script for a user-invoked copy and registers the script that adds reply buttons on chat sites the user enables.                                |
+| `offscreen`                                               | Provides a document for clipboard writes when the service worker has no page document.                                                                        |
+| `https://chatgpt.com/*`, `https://claude.ai/*` (optional) | Adds a **Copy as…** button to replies on the enabled site. Each site is off until the user grants access in Settings.                                         |
 
 Check the permission list in the ZIP against these explanations before completing the Privacy tab.
 
