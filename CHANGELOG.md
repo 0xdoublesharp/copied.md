@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [2.1.1](https://github.com/0xdoublesharp/copied.md/releases/tag/v2.1.1) · 2026-12-22
 
 ### Desktop
 

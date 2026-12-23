@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "copied-clipboard"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "copied-codec",
  "copied-core",
@@ -359,11 +359,11 @@ dependencies = [
 
 [[package]]
 name = "copied-codec"
-version = "2.1.0"
+version = "2.1.1"
 
 [[package]]
 name = "copied-config"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "copied-core",
  "directories",
@@ -375,7 +375,7 @@ dependencies = [
 
 [[package]]
 name = "copied-core"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "copied-codec",
  "html5ever",
@@ -390,7 +390,7 @@ dependencies = [
 
 [[package]]
 name = "copied-engine"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "copied-clipboard",
  "copied-config",
@@ -402,7 +402,7 @@ dependencies = [
 
 [[package]]
 name = "copied-md-desktop"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "copied-clipboard",
  "copied-config",
@@ -425,7 +425,7 @@ dependencies = [
 
 [[package]]
 name = "copied-platform"
-version = "2.1.0"
+version = "2.1.1"
 dependencies = [
  "copied-clipboard",
  "copied-config",
