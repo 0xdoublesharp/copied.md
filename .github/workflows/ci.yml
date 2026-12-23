@@ -110,6 +110,11 @@ jobs:
       - name: copied-wasm for wasm32
         run: cargo check --target wasm32-unknown-unknown -p copied-wasm --locked
 
+      - name: Patched Markdown parser matches the published one
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: tools/markdown-compare
+        run: cargo run --release --locked -- 30 1
+
       - name: Install cargo-llvm-cov
         if: matrix.os == 'ubuntu-latest'
         uses: taiki-e/install-action@v2

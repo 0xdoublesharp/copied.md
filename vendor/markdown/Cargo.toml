@@ -1,0 +1,21 @@
+# markdown 1.0.0 from crates.io with faster internals. See README.md.
+[package]
+name = "markdown"
+version = "1.0.0"
+edition = "2018"
+rust-version = "1.56"
+authors = ["Titus Wormer <tituswormer@gmail.com>"]
+description = "CommonMark compliant markdown parser in Rust with ASTs and extensions"
+license = "MIT"
+repository = "https://github.com/wooorm/markdown-rs"
+publish = false
+
+[features]
+default = []
+log = ["dep:log"]
+serde = ["dep:serde"]
+
+[dependencies]
+log = { version = "0.4", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+unicode-id = { version = "0.3", features = ["no_std"] }

@@ -1,0 +1,11 @@
+[package]
+name = "markdown-compare"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+fast = { package = "markdown", path = "../../vendor/markdown" }
+upstream = { package = "markdown", version = "=1.0.0" }

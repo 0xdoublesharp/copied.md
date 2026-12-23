@@ -1098,3 +1098,42 @@ fn nested_links_from_foreign_content_are_unwrapped() {
     assert_eq!(out.matches("<a").count(), 1, "{out}");
     assert!(out.contains('s') && out.contains('t'));
 }
+
+// ---------------------------------------------------------------------------
+// Parser regressions. The published `markdown` crate panics on these; the
+// expected HTML is what the TypeScript engine produces.
+
+#[test]
+fn markdown_that_used_to_crash_the_parser_converts() {
+    let code = "<li>\n<pre><code></code></pre>\n</li>";
+    let cases = [
+        (
+            "1. ```\n+ next",
+            format!("<ol>\n{code}\n</ol>\n<ul>\n<li>next</li>\n</ul>"),
+        ),
+        (
+            "* ```\n1.",
+            format!("<ul>\n{code}\n</ul>\n<ol>\n<li></li>\n</ol>"),
+        ),
+        ("1. ```\n2. x", format!("<ol>\n{code}\n<li>x</li>\n</ol>")),
+        ("=\n-\n=\na\n-", "<h2>=</h2>\n<h2>=\na</h2>".to_owned()),
+        (
+            "=\n-\n=\n<a@c>\n=",
+            "<h2>=</h2>\n<h1>=\n<a href=\"mailto:a@c\">a@c</a></h1>".to_owned(),
+        ),
+        (
+            "a|b\n-|-\nc\n> <x y",
+            "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n\
+             <td>c</td>\n<td></td>\n</tr>\n</tbody>\n</table>\n<blockquote>\n<p>&#x3C;x y</p>\n\
+             </blockquote>"
+                .to_owned(),
+        ),
+    ];
+    for (markdown, expected) in cases {
+        assert_eq!(
+            plain(markdown, CopyTarget::HtmlSource),
+            expected,
+            "{markdown:?}"
+        );
+    }
+}

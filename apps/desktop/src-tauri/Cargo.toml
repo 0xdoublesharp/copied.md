@@ -41,3 +41,7 @@ objc2-quartz-core = { version = "0.3", default-features = false, features = ["st
 
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }
+
+# Faster internals, same output. See vendor/markdown/README.md.
+[patch.crates-io]
+markdown = { path = "../../../vendor/markdown" }
