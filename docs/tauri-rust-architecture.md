@@ -93,7 +93,7 @@ cargo +nightly fuzz run convert_all_targets /path/to/corpus/convert_all_targets 
 TLA+ needs Java and `tla2tools.jar`. Lean uses the toolchain pinned in `formal/lean/lean-toolchain` via `elan`.
 
 ```sh
-TLA2TOOLS_JAR=/path/to/tla2tools.jar COPIED_MD_FORMAL_OUT=/path/to/tmp sh formal/clipboard/check.sh
+TLA2TOOLS_JAR=/path/to/tla2tools.jar sh formal/clipboard/check.sh
 (cd formal/lean && lake build && lake exe vectors | diff -u vectors.json -)
 ```
 
@@ -104,3 +104,13 @@ pnpm --dir ui --ignore-workspace install --frozen-lockfile
 pnpm --dir ui typecheck && pnpm --dir ui lint && pnpm --dir ui test && pnpm --dir ui build
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
+
+### Scratch directory
+
+`pnpm test:macos`, `pnpm test:formal` and `tools/parity/generate-goldens.mjs` write temporary files to the system temporary directory and remove them afterward. To use another drive, save its path in the local Git settings. All worktrees of the clone share it.
+
+```sh
+git config copied-md.scratchDir /path/to/scratch
+```
+
+Set `COPIED_MD_SCRATCH_DIR` to override the saved path. The directory must already exist. If it is missing, for example because the drive is not mounted, the scripts stop instead of writing somewhere else.

@@ -1,15 +1,15 @@
-import { tmpdir } from 'node:os';
-import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { createScratchDir } from '../scratch-dir.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
 const require = createRequire(resolve(repoRoot, 'apps/cli/package.json'));
 const esbuild = require('esbuild');
 
-const work = mkdtempSync(resolve(tmpdir(), 'copied-md-'));
+const work = createScratchDir('goldens');
 const outBundle = resolve(work, 'oracle.cjs');
 let oracle;
 try {

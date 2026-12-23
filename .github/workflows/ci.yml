@@ -233,10 +233,7 @@ jobs:
         env:
           COMPUTE_JOBS: 2
         run: |
-          mkdir -p "$RUNNER_TEMP/formal"
-          TLA2TOOLS_JAR="$RUNNER_TEMP/tla/tla2tools.jar" \
-            COPIED_MD_FORMAL_OUT="$RUNNER_TEMP/formal" \
-            sh formal/clipboard/check.sh
+          TLA2TOOLS_JAR="$RUNNER_TEMP/tla/tla2tools.jar" sh formal/clipboard/check.sh
 
       - name: Install elan
         run: |

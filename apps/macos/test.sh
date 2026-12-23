@@ -8,15 +8,7 @@ fi
 
 root_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 repo_dir=$(CDPATH='' cd -- "$root_dir/../.." && pwd)
-if [ -n "${COPIED_MD_MACOS_TEST_OUT:-}" ]; then
-  output_dir=$COPIED_MD_MACOS_TEST_OUT
-elif [ "${GITHUB_ACTIONS:-}" = true ]; then
-  output_dir=$RUNNER_TEMP/copied-md-native
-else
-  output_dir="${TMPDIR:-/tmp}"
-fi
-mkdir -p "$output_dir"
-run_dir=$(mktemp -d "$output_dir/run.XXXXXX")
+run_dir=$(node "$repo_dir/tools/scratch-dir.mjs" native-test)
 trap 'rm -rf -- "$run_dir"' EXIT
 export TMPDIR="$run_dir"
 export COPIED_MD_CLI_OUT="$run_dir/converter.mjs"

@@ -19,14 +19,7 @@ else
   exit 1
 fi
 
-if [ -n "${COPIED_MD_FORMAL_OUT:-}" ]; then
-  output=$COPIED_MD_FORMAL_OUT
-else
-  output="${TMPDIR:-/tmp}"
-fi
-mkdir -p "$output"
-output=$(CDPATH='' cd -- "$output" && pwd)
-run_dir=$(mktemp -d "$output/clipboard.XXXXXX")
+run_dir=$(node "$source_dir/../../tools/scratch-dir.mjs" formal)
 trap 'rm -rf -- "$run_dir"' EXIT
 cp "$source_dir/"*.tla "$source_dir/"*.cfg "$run_dir/"
 cd "$run_dir"

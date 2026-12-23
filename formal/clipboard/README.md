@@ -10,7 +10,7 @@ The script looks for `java` on `PATH` or at Homebrew’s
 `/opt/homebrew/opt/openjdk/bin/java`. Set `TLA2TOOLS_JAR` to the downloaded
 JAR, or place it at `~/.local/share/tla2tools/tla2tools.jar`. [TLA+ tools releases](https://github.com/tlaplus/tlaplus/releases)
 
-`pnpm test:formal` runs the same script. The script uses a private temporary directory. Set `COPIED_MD_FORMAL_OUT` to choose a different parent.
+`pnpm test:formal` runs the same script. Temporary files go in the [scratch directory](../../docs/tauri-rust-architecture.md#scratch-directory).
 
 ## Native clipboard protocols
 
