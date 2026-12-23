@@ -4,6 +4,8 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [lints]
 workspace = true
@@ -18,4 +20,4 @@ thiserror.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
-proptest-state-machine = "0.8"
+proptest-state-machine.workspace = true

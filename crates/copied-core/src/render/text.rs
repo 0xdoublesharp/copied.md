@@ -580,24 +580,22 @@ impl Renderer {
     fn cells(&self, rows: &[Node], escape_pipes: bool) -> Vec<Vec<String>> {
         rows.iter()
             .map(|row| {
-                row.children()
-                    .map(|cells| {
-                        cells
-                            .iter()
-                            .map(|cell| {
-                                let content = self.inline(
-                                    cell.children().map_or(&[], Vec::as_slice),
-                                    Style::default(),
-                                );
-                                if escape_pipes {
-                                    content.replace('|', "\\|")
-                                } else {
-                                    content
-                                }
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default()
+                row.children().map_or_default(|cells| {
+                    cells
+                        .iter()
+                        .map(|cell| {
+                            let content = self.inline(
+                                cell.children().map_or(&[], Vec::as_slice),
+                                Style::default(),
+                            );
+                            if escape_pipes {
+                                content.replace('|', "\\|")
+                            } else {
+                                content
+                            }
+                        })
+                        .collect()
+                })
             })
             .collect()
     }

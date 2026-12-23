@@ -115,11 +115,17 @@ jobs:
         working-directory: tools/markdown-compare
         run: cargo run --release --locked -- 30 1
 
-      - name: Install cargo-llvm-cov
+      - name: Install cargo-llvm-cov and cargo-deny
         if: matrix.os == 'ubuntu-latest'
         uses: taiki-e/install-action@v2
         with:
-          tool: cargo-llvm-cov
+          tool: cargo-llvm-cov,cargo-deny
+
+      - name: Dependency advisories, licenses, and sources
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          cargo deny --all-features check
+          cargo deny --manifest-path apps/desktop/src-tauri/Cargo.toml --all-features check
 
       - name: Coverage
         if: matrix.os == 'ubuntu-latest'
@@ -203,8 +209,8 @@ jobs:
   formal:
     runs-on: ubuntu-latest
     env:
-      TLA2TOOLS_VERSION: v1.7.4
-      TLA2TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+      TLA2TOOLS_VERSION: v1.8.0
+      TLA2TOOLS_SHA256: b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7
     steps:
       - uses: actions/checkout@v7
         with:
@@ -213,7 +219,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       - name: Download tla2tools.jar
         run: |

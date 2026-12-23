@@ -335,3 +335,28 @@ fn covers_inline_css_math_table_and_depth_edge_cases() {
         ""
     );
 }
+
+#[test]
+fn reads_character_data_only_in_foreign_elements() {
+    assert_eq!(
+        html_to_markdown("<p>a</p><math><mtext><![CDATA[x<y]]></mtext></math>"),
+        html_to_markdown("<p>a</p><math><mtext>x&lt;y</mtext></math>")
+    );
+    assert_eq!(html_to_markdown("<p>a<![CDATA[x]]>b</p>"), "ab");
+}
+
+#[test]
+fn drops_lists_and_tables_beyond_the_depth_limit() {
+    for (open, close) in [
+        ("<ul><li>", "</li></ul>"),
+        ("<ul>", "</ul>"),
+        ("<table><tr><td>", "</td></tr></table>"),
+    ] {
+        let html = format!(
+            "<p>kept</p>{}deep{}",
+            open.repeat(MAX_HTML_DEPTH),
+            close.repeat(MAX_HTML_DEPTH)
+        );
+        assert!(!html_to_markdown(&html).contains("deep"), "{open}");
+    }
+}

@@ -20,9 +20,11 @@ exclude = [
 [workspace.package]
 version = "2.1.0"
 edition = "2024"
-rust-version = "1.99"
+rust-version = "1.100"
 license = "MIT"
 repository = "https://github.com/0xdoublesharp/copied.md"
+# Not for crates.io: the [patch] below would not apply there.
+publish = false
 
 [workspace.lints.rust]
 unsafe_code = "warn"
@@ -42,16 +44,16 @@ copied-core = { path = "crates/copied-core" }
 copied-config = { path = "crates/copied-config" }
 copied-clipboard = { path = "crates/copied-clipboard" }
 copied-platform = { path = "crates/copied-platform" }
-copied-engine = { path = "crates/copied-engine" }
 
 clap = { version = "4", features = ["derive"] }
 directories = "6"
-html5ever = "0.27"
+html5ever = "0.40"
 indexmap = { version = "2", features = ["serde"] }
 markdown = "1"
-markup5ever_rcdom = "0.3"
+markup5ever_rcdom = "0.40"
 proptest = "1"
-proptest-state-machine = "0.8"
+proptest-state-machine = "0.9"
+rustix = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde-wasm-bindgen = "0.6"
@@ -60,12 +62,15 @@ thiserror = "2"
 unicode-normalization = "0.1"
 url = "2"
 wasm-bindgen = "0.2"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSArray", "NSData", "NSDictionary", "NSError", "NSString", "NSURL", "NSValue", "NSProcessInfo"] }
 objc2-app-kit = { version = "0.3", features = ["NSPasteboard", "NSPasteboardItem", "NSRunningApplication", "NSWorkspace"] }
 objc2-service-management = { version = "0.3", features = ["SMAppService"] }
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_Registry"] }
-x11rb = { version = "0.13", features = ["xfixes"] }
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_Registry"] }
+x11rb = { version = "0.14", features = ["xfixes"] }
 
 # Faster internals, same output. See vendor/markdown/README.md.
 [patch.crates-io]

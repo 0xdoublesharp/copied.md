@@ -8,3 +8,8 @@ allowBuilds:
   '@vscode/vsce-sign': false
   core-js: false
   esbuild: true
+
+# Patched versions of build tool dependencies, until wxt and vsce ask for them.
+overrides:
+  linkedom>htmlparser2: ^12.0.0
+  '@vscode/vsce>minimatch': ^11.0.10

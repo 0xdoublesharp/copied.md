@@ -115,8 +115,7 @@ impl TrayMenu {
             ],
         )?;
         TrayIconBuilder::with_id(TRAY_ID)
-            .icon(Image::from_bytes(NORMAL_ICON)?)
-            .icon_as_template(true)
+            .icon_templated(Image::from_bytes(NORMAL_ICON)?)
             .tooltip("copied.md")
             .menu(&menu)
             .on_menu_event(|app, event| handle_menu(app, event.id().as_ref()))

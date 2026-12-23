@@ -12,10 +12,14 @@ allow = [
   "Zlib",
   "MPL-2.0",
 ]
+# Only used while building the Linux desktop app.
+exceptions = [{ allow = ["Apache-2.0 WITH LLVM-exception"], crate = "target-lexicon" }]
 
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# Path dependencies between the private crates have no version.
+allow-wildcard-paths = true
 
 [sources]
 unknown-registry = "deny"

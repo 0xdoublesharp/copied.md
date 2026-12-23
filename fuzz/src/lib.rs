@@ -4,7 +4,7 @@
 //! fuzzer finding means the same thing as a failing property test.
 
 use html5ever::tendril::TendrilSink;
-use html5ever::{QualName, local_name, namespace_url, ns, parse_fragment};
+use html5ever::{QualName, local_name, ns, parse_fragment};
 use markup5ever_rcdom::{Handle, NodeData, RcDom};
 
 /// Builds a string from fuzz bytes using only characters in `alphabet`.
@@ -55,6 +55,7 @@ pub fn assert_safe_html(html: &str) {
         html5ever::ParseOpts::default(),
         context,
         Vec::new(),
+        false,
     )
     .one(html);
     let mut elements = Vec::new();

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import process from 'node:process';
 import { fromHtml } from 'hast-util-from-html';
 import { visit } from 'unist-util-visit';

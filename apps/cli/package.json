@@ -27,13 +27,13 @@
   },
   "devDependencies": {
     "@0xdoublesharp/copied-md-converters": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/node": "^24.19.2",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
-    "typescript": "7.0.2",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.1",
+    "typescript": "7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
     "zod": "^4.6.7"
   }
 }

@@ -3,10 +3,9 @@
 use std::cell::Cell;
 
 use html5ever::{
+    TokenizerResult,
     tendril::StrTendril,
-    tokenizer::{
-        BufferQueue, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts, TokenizerResult,
-    },
+    tokenizer::{BufferQueue, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts},
     tree_builder::{Tracer, TreeBuilder, TreeBuilderOpts},
 };
 use markup5ever_rcdom::{Handle, NodeData, RcDom};
@@ -75,21 +74,21 @@ fn bounded_prefixes(nodes: &[Node], width: usize, remaining: &mut usize) -> bool
 fn parse(html: &str) -> Option<RcDom> {
     let sink = BoundedDom {
         tree: TreeBuilder::new(RcDom::default(), TreeBuilderOpts::default()),
-        tags: 0,
-        exceeded: false,
+        tags: Cell::new(0),
+        exceeded: Cell::new(false),
     };
-    let mut tokenizer = Tokenizer::new(sink, TokenizerOpts::default());
-    let mut input = BufferQueue::default();
+    let tokenizer = Tokenizer::new(sink, TokenizerOpts::default());
+    let input = BufferQueue::default();
     input.push_back(StrTendril::from_slice(html));
-    while let TokenizerResult::Script(_) = tokenizer.feed(&mut input) {}
+    while let TokenizerResult::Script(_) = tokenizer.feed(&input) {}
     tokenizer.end();
-    (!tokenizer.sink.exceeded).then_some(tokenizer.sink.tree.sink)
+    (!tokenizer.sink.exceeded.get()).then_some(tokenizer.sink.tree.sink)
 }
 
 struct BoundedDom {
     tree: TreeBuilder<Handle, RcDom>,
-    tags: usize,
-    exceeded: bool,
+    tags: Cell<usize>,
+    exceeded: Cell<bool>,
 }
 
 #[derive(Default)]
@@ -106,19 +105,20 @@ impl Tracer for HandleCount {
 impl TokenSink for BoundedDom {
     type Handle = Handle;
 
-    fn process_token(&mut self, token: Token, line: u64) -> TokenSinkResult<Handle> {
-        if self.exceeded {
+    fn process_token(&self, token: Token, line: u64) -> TokenSinkResult<Handle> {
+        if self.exceeded.get() {
             return TokenSinkResult::Continue;
         }
-        self.tags += usize::from(matches!(token, Token::TagToken(_)));
-        if self.tags == 32 {
-            self.tags = 0;
+        self.tags
+            .set(self.tags.get() + usize::from(matches!(token, Token::TagToken(_))));
+        if self.tags.get() == 32 {
+            self.tags.set(0);
             // Bound the parser's open-element and active-formatting stacks.
             // A formatting element can be in both, and the parser keeps a
             // few additional handles for the document and its metadata.
             let count = HandleCount::default();
             self.tree.trace_handles(&count);
-            self.exceeded = count.0.get() > 2 * MAX_HTML_DEPTH + 8;
+            self.exceeded.set(count.0.get() > 2 * MAX_HTML_DEPTH + 8);
         }
         self.tree.process_token(token, line)
     }
@@ -128,7 +128,7 @@ impl TokenSink for BoundedDom {
             .adjusted_current_node_present_but_not_in_html_namespace()
     }
 
-    fn end(&mut self) {
+    fn end(&self) {
         self.tree.end();
     }
 }
@@ -160,7 +160,7 @@ fn attr(node: &Handle, key: &str) -> Option<String> {
         attrs
             .borrow()
             .iter()
-            .find(|attr| attr.name.local.as_ref() == key && attr.name.ns.is_empty())
+            .find(|attr| attr.name.local == *key && attr.name.ns.is_empty())
             .map(|attr| attr.value.to_string())
     } else {
         None
@@ -810,7 +810,7 @@ fn raw_text(node: &Handle, depth: usize, editor_lines: bool) -> String {
     fn append(node: &Handle, depth: usize, text: &mut String, editor_lines: bool) {
         match &node.data {
             NodeData::Text { contents } => text.push_str(&contents.borrow()),
-            NodeData::Element { name, .. } if name.local.as_ref() == "br" => text.push('\n'),
+            NodeData::Element { name, .. } if name.local == *"br" => text.push('\n'),
             NodeData::Element { name, .. }
                 if !ignored(name.local.as_ref()) && depth < MAX_HTML_DEPTH =>
             {

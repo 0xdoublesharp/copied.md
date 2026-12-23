@@ -5,18 +5,15 @@ use std::{
 };
 
 use copied_config::ShortcutSpec;
-use windows::{
-    Win32::{
-        Foundation::ERROR_HOTKEY_ALREADY_REGISTERED,
-        UI::{
-            Input::KeyboardAndMouse::{
-                HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN,
-                RegisterHotKey, UnregisterHotKey,
-            },
-            WindowsAndMessaging::{MSG, PM_REMOVE, PeekMessageW, WM_HOTKEY},
+use windows::Win32::{
+    Foundation::ERROR_HOTKEY_ALREADY_REGISTERED,
+    UI::{
+        Input::KeyboardAndMouse::{
+            HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN,
+            RegisterHotKey, UnregisterHotKey,
         },
+        WindowsAndMessaging::{MSG, PM_REMOVE, PeekMessageW, WM_HOTKEY},
     },
-    core::HRESULT,
 };
 
 use crate::{PlatformError, ShortcutBackend};
@@ -128,7 +125,7 @@ fn register(shortcut: &ShortcutSpec, id: i32) -> Result<(), PlatformError> {
     );
     // SAFETY: This function runs on the worker that owns the thread's hotkey message queue.
     unsafe { RegisterHotKey(None, id, HOT_KEY_MODIFIERS(flags.0), key) }.map_err(|error| {
-        if error.code() == HRESULT::from_win32(ERROR_HOTKEY_ALREADY_REGISTERED.0) {
+        if error.code() == ERROR_HOTKEY_ALREADY_REGISTERED.to_hresult() {
             PlatformError::ShortcutInUse(shortcut.format_portable())
         } else {
             PlatformError::ShortcutFailed(format!("{} ({error})", shortcut.format_portable()))

@@ -10,7 +10,7 @@ use copied_core::{
     convert_markdown, resolve_target,
 };
 use html5ever::tendril::TendrilSink;
-use html5ever::{QualName, local_name, namespace_url, ns, parse_fragment};
+use html5ever::{QualName, local_name, ns, parse_fragment};
 use markdown::{ParseOptions, mdast::Node as MarkdownNode, to_mdast};
 use markup5ever_rcdom::{Handle, NodeData, RcDom};
 use proptest::prelude::*;
@@ -89,6 +89,7 @@ fn assert_safe_html(html: &str) {
         html5ever::ParseOpts::default(),
         context,
         Vec::new(),
+        false,
     )
     .one(html);
     let mut elements = Vec::new();

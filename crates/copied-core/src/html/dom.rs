@@ -17,14 +17,15 @@ use crate::limits::MAX_HTML_DEPTH;
 use html5ever::tendril::StrTendril;
 use html5ever::tokenizer::states::{RawKind, State};
 use html5ever::tokenizer::{
-    BufferQueue, EndTag, StartTag, Tag, Token, TokenSink, TokenSinkResult, Tokenizer,
-    TokenizerOpts, TokenizerResult,
+    BufferQueue, EndTag, StartTag, Tag, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
 };
 use html5ever::tree_builder::{
-    ElementFlags, NodeOrText, QuirksMode, TreeBuilder, TreeBuilderOpts, TreeSink, create_element,
+    ElemName, ElementFlags, NodeOrText, QuirksMode, TreeBuilder, TreeBuilderOpts, TreeSink,
+    create_element,
 };
-use html5ever::{Attribute, ExpandedName, LocalName, QualName, local_name, namespace_url, ns};
+use html5ever::{Attribute, LocalName, Namespace, QualName, TokenizerResult, local_name, ns};
 use std::borrow::Cow;
+use std::cell::RefCell;
 
 /// Owned HTML node.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,9 +111,9 @@ struct DomNode {
     explicit_close: bool,
 }
 
-/// Arena-backed `TreeSink`.
+/// All nodes of a tree being built.
 #[derive(Debug)]
-struct Sink {
+struct Arena {
     nodes: Vec<DomNode>,
     /// Elements believed to be open, used only to detect explicit `</span>` closes.
     shadow: Vec<usize>,
@@ -209,7 +210,7 @@ pub(crate) const VOID: &[&str] = &[
     "img", "input", "keygen", "link", "meta", "param", "source", "track", "wbr",
 ];
 
-impl Sink {
+impl Arena {
     fn new() -> Self {
         Self {
             nodes: vec![DomNode {
@@ -298,6 +299,15 @@ impl Sink {
         self.nodes[parent].children.insert(index, id);
     }
 
+    fn append(&mut self, parent: usize, child: NodeOrText<usize>) {
+        let element = match &child {
+            NodeOrText::AppendNode(id) => Some(*id),
+            NodeOrText::AppendText(_) => None,
+        };
+        self.insert(parent, None, child);
+        self.observe_insertion(parent, element);
+    }
+
     fn insert(&mut self, parent: usize, before: Option<usize>, child: NodeOrText<usize>) {
         match child {
             NodeOrText::AppendText(text) => self.append_text_to(parent, before, &text),
@@ -314,35 +324,51 @@ impl Sink {
     }
 }
 
-impl TreeSink for Sink {
-    type Handle = usize;
-    type Output = Self;
+/// `TreeSink` over an [`Arena`]. The tree builder only passes shared references.
+#[derive(Debug)]
+struct Sink(RefCell<Arena>);
 
-    fn finish(self) -> Self {
-        self
+/// Element name handed to the tree builder. Names are interned, so cloning is
+/// cheap, and an owned name never keeps the arena borrowed.
+#[derive(Debug)]
+struct ElementName(QualName);
+
+impl ElemName for ElementName {
+    fn ns(&self) -> &Namespace {
+        &self.0.ns
     }
 
-    fn parse_error(&mut self, _msg: Cow<'static, str>) {}
+    fn local_name(&self) -> &LocalName {
+        &self.0.local
+    }
+}
 
-    fn get_document(&mut self) -> usize {
+impl TreeSink for Sink {
+    type Handle = usize;
+    type Output = Arena;
+    type ElemName<'a> = ElementName;
+
+    fn finish(self) -> Arena {
+        self.0.into_inner()
+    }
+
+    fn parse_error(&self, _msg: Cow<'static, str>) {}
+
+    fn get_document(&self) -> usize {
         0
     }
 
-    fn elem_name<'a>(&'a self, target: &'a usize) -> ExpandedName<'a> {
-        match &self.nodes[*target].data {
-            Data::Element { name, .. } => name.expanded(),
+    fn elem_name(&self, target: &usize) -> ElementName {
+        match &self.0.borrow().nodes[*target].data {
+            Data::Element { name, .. } => ElementName(name.clone()),
             _ => unreachable!("elem_name called on a non-element"),
         }
     }
 
-    fn create_element(
-        &mut self,
-        name: QualName,
-        attrs: Vec<Attribute>,
-        flags: ElementFlags,
-    ) -> usize {
-        let template_contents = flags.template.then(|| self.push(Data::Document));
-        self.push(Data::Element {
+    fn create_element(&self, name: QualName, attrs: Vec<Attribute>, flags: ElementFlags) -> usize {
+        let mut arena = self.0.borrow_mut();
+        let template_contents = flags.template.then(|| arena.push(Data::Document));
+        arena.push(Data::Element {
             name,
             attrs,
             template_contents,
@@ -350,30 +376,26 @@ impl TreeSink for Sink {
         })
     }
 
-    fn create_comment(&mut self, _text: StrTendril) -> usize {
-        self.push(Data::Other)
+    fn create_comment(&self, _text: StrTendril) -> usize {
+        self.0.borrow_mut().push(Data::Other)
     }
 
-    fn create_pi(&mut self, _target: StrTendril, _data: StrTendril) -> usize {
-        self.push(Data::Other)
+    fn create_pi(&self, _target: StrTendril, _data: StrTendril) -> usize {
+        self.0.borrow_mut().push(Data::Other)
     }
 
-    fn append(&mut self, parent: &usize, child: NodeOrText<usize>) {
-        let element = match &child {
-            NodeOrText::AppendNode(id) => Some(*id),
-            NodeOrText::AppendText(_) => None,
-        };
-        self.insert(*parent, None, child);
-        self.observe_insertion(*parent, element);
+    fn append(&self, parent: &usize, child: NodeOrText<usize>) {
+        self.0.borrow_mut().append(*parent, child);
     }
 
     fn append_based_on_parent_node(
-        &mut self,
+        &self,
         element: &usize,
         prev_element: &usize,
         child: NodeOrText<usize>,
     ) {
-        if self.nodes[*element].parent.is_some() {
+        let has_parent = self.0.borrow().nodes[*element].parent.is_some();
+        if has_parent {
             self.append_before_sibling(element, child);
         } else {
             self.append(prev_element, child);
@@ -381,15 +403,15 @@ impl TreeSink for Sink {
     }
 
     fn append_doctype_to_document(
-        &mut self,
+        &self,
         _name: StrTendril,
         _public_id: StrTendril,
         _system_id: StrTendril,
     ) {
     }
 
-    fn get_template_contents(&mut self, target: &usize) -> usize {
-        match &self.nodes[*target].data {
+    fn get_template_contents(&self, target: &usize) -> usize {
+        match &self.0.borrow().nodes[*target].data {
             Data::Element {
                 template_contents: Some(contents),
                 ..
@@ -402,18 +424,19 @@ impl TreeSink for Sink {
         x == y
     }
 
-    fn set_quirks_mode(&mut self, _mode: QuirksMode) {}
+    fn set_quirks_mode(&self, _mode: QuirksMode) {}
 
-    fn append_before_sibling(&mut self, sibling: &usize, new_node: NodeOrText<usize>) {
-        if let Some(parent) = self.nodes[*sibling].parent {
-            self.insert(parent, Some(*sibling), new_node);
+    fn append_before_sibling(&self, sibling: &usize, new_node: NodeOrText<usize>) {
+        let mut arena = self.0.borrow_mut();
+        if let Some(parent) = arena.nodes[*sibling].parent {
+            arena.insert(parent, Some(*sibling), new_node);
         }
     }
 
-    fn add_attrs_if_missing(&mut self, target: &usize, attrs: Vec<Attribute>) {
+    fn add_attrs_if_missing(&self, target: &usize, attrs: Vec<Attribute>) {
         if let Data::Element {
             attrs: existing, ..
-        } = &mut self.nodes[*target].data
+        } = &mut self.0.borrow_mut().nodes[*target].data
         {
             for attr in attrs {
                 if !existing.iter().any(|e| e.name == attr.name) {
@@ -423,21 +446,22 @@ impl TreeSink for Sink {
         }
     }
 
-    fn remove_from_parent(&mut self, target: &usize) {
-        self.detach(*target);
+    fn remove_from_parent(&self, target: &usize) {
+        self.0.borrow_mut().detach(*target);
     }
 
-    fn reparent_children(&mut self, node: &usize, new_parent: &usize) {
-        let children = std::mem::take(&mut self.nodes[*node].children);
+    fn reparent_children(&self, node: &usize, new_parent: &usize) {
+        let mut arena = self.0.borrow_mut();
+        let children = std::mem::take(&mut arena.nodes[*node].children);
         for &child in &children {
-            self.nodes[child].parent = Some(*new_parent);
+            arena.nodes[child].parent = Some(*new_parent);
         }
-        self.nodes[*new_parent].children.extend(children);
+        arena.nodes[*new_parent].children.extend(children);
     }
 
     fn is_mathml_annotation_xml_integration_point(&self, handle: &usize) -> bool {
         matches!(
-            self.nodes[*handle].data,
+            self.0.borrow().nodes[*handle].data,
             Data::Element {
                 integration_point: true,
                 ..
@@ -451,8 +475,8 @@ type Builder = TreeBuilder<usize, Sink>;
 /// Tokenizer sink that forwards to the tree builder, swallows EOF, and records
 /// which raw-text state the tree builder requested.
 struct Feed<'a> {
-    builder: &'a mut Builder,
-    mode: &'a mut TextMode,
+    builder: &'a Builder,
+    mode: &'a RefCell<TextMode>,
 }
 
 /// Tokenizer state carried between raw nodes.
@@ -465,7 +489,7 @@ struct TextMode {
 impl TokenSink for Feed<'_> {
     type Handle = usize;
 
-    fn process_token(&mut self, token: Token, line: u64) -> TokenSinkResult<usize> {
+    fn process_token(&self, token: Token, line: u64) -> TokenSinkResult<usize> {
         if matches!(token, Token::EOFToken) {
             return TokenSinkResult::Continue;
         }
@@ -476,18 +500,18 @@ impl TokenSink for Feed<'_> {
         if let Token::TagToken(tag) = &token
             && tag.kind == EndTag
         {
-            if self.mode.raw.is_some() {
-                self.mode.raw = None;
+            if self.mode.borrow().raw.is_some() {
+                self.mode.borrow_mut().raw = None;
             } else {
-                self.builder.sink.observe_end_tag(&tag.name);
+                self.builder.sink.0.borrow_mut().observe_end_tag(&tag.name);
             }
         }
         let result = self.builder.process_token(token, line);
         match &result {
             TokenSinkResult::RawData(kind) => {
-                self.mode.raw = Some((*kind, start_name.unwrap_or_default()));
+                self.mode.borrow_mut().raw = Some((*kind, start_name.unwrap_or_default()));
             }
-            TokenSinkResult::Plaintext => self.mode.plaintext = true,
+            TokenSinkResult::Plaintext => self.mode.borrow_mut().plaintext = true,
             _ => {}
         }
         result
@@ -500,9 +524,9 @@ impl TokenSink for Feed<'_> {
 }
 
 fn new_builder() -> Builder {
-    let mut sink = Sink::new();
+    let sink = Sink(RefCell::new(Arena::new()));
     let context = create_element(
-        &mut sink,
+        &sink,
         QualName::new(None, ns!(html), local_name!("template")),
         Vec::new(),
     );
@@ -513,28 +537,29 @@ fn new_builder() -> Builder {
     TreeBuilder::new_for_fragment(sink, context, None, opts)
 }
 
-fn tokenize(builder: &mut Builder, mode: &mut TextMode, source: &str) {
-    let initial_state = if mode.plaintext {
+fn tokenize(builder: &Builder, mode: &RefCell<TextMode>, source: &str) {
+    let current = mode.borrow().clone();
+    let initial_state = if current.plaintext {
         Some(State::Plaintext)
     } else {
-        mode.raw.as_ref().map(|(kind, _)| State::RawData(*kind))
+        current.raw.as_ref().map(|(kind, _)| State::RawData(*kind))
     };
-    let last_start_tag_name = mode.raw.as_ref().map(|(_, name)| name.clone());
+    let last_start_tag_name = current.raw.map(|(_, name)| name);
     let opts = TokenizerOpts {
         initial_state,
         last_start_tag_name,
         ..TokenizerOpts::default()
     };
-    let mut tokenizer = Tokenizer::new(Feed { builder, mode }, opts);
-    let mut input = BufferQueue::default();
+    let tokenizer = Tokenizer::new(Feed { builder, mode }, opts);
+    let input = BufferQueue::default();
     input.push_back(StrTendril::from_slice(source));
-    while let TokenizerResult::Script(_) = tokenizer.feed(&mut input) {}
+    while let TokenizerResult::Script(_) = tokenizer.feed(&input) {}
     tokenizer.end();
 }
 
-fn finish(mut builder: Builder, source_for_eof: Option<&str>) -> Fragment {
+fn finish(builder: Builder, source_for_eof: Option<&str>) -> Fragment {
     let _ = builder.process_token(Token::EOFToken, 0);
-    let mut sink = builder.sink;
+    let mut sink = builder.sink.finish();
     if let Some(source) = source_for_eof
         && ends_with_span_close(source)
     {
@@ -566,7 +591,7 @@ pub(crate) fn ends_with_span_close(source: &str) -> bool {
     })
 }
 
-fn to_owned_tree(sink: &Sink, root: usize, limited: &mut bool) -> Vec<HNode> {
+fn to_owned_tree(sink: &Arena, root: usize, limited: &mut bool) -> Vec<HNode> {
     // Each frame: (arena id, owned children collected so far, element shell).
     struct Frame {
         pending: std::vec::IntoIter<usize>,
@@ -642,16 +667,15 @@ fn to_owned_tree(sink: &Sink, root: usize, limited: &mut bool) -> Vec<HNode> {
 
 /// Parses an HTML fragment like `fromHtml(source, {fragment: true})`.
 pub(crate) fn parse_fragment(source: &str) -> Fragment {
-    let mut builder = new_builder();
-    let mut mode = TextMode::default();
-    tokenize(&mut builder, &mut mode, source);
+    let builder = new_builder();
+    tokenize(&builder, &RefCell::default(), source);
     finish(builder, Some(source))
 }
 
 /// Token-level builder matching `hast-util-raw`.
 pub(crate) struct RawBuilder {
     builder: Builder,
-    mode: TextMode,
+    mode: RefCell<TextMode>,
 }
 
 impl std::fmt::Debug for RawBuilder {
@@ -664,22 +688,23 @@ impl RawBuilder {
     pub(crate) fn new() -> Self {
         Self {
             builder: new_builder(),
-            mode: TextMode::default(),
+            mode: RefCell::default(),
         }
     }
 
     fn in_text_mode(&self) -> bool {
-        self.mode.raw.is_some()
+        self.mode.borrow().raw.is_some()
     }
 
     pub(crate) fn start(&mut self, name: &str, attrs: &[(&str, String)]) {
-        if self.mode.plaintext || self.in_text_mode() {
+        if self.mode.borrow().plaintext || self.in_text_mode() {
             return;
         }
         let tag = Tag {
             kind: StartTag,
             name: LocalName::from(name),
             self_closing: false,
+            had_duplicate_attributes: false,
             attrs: attrs
                 .iter()
                 .map(|(key, value)| Attribute {
@@ -688,19 +713,19 @@ impl RawBuilder {
                 })
                 .collect(),
         };
-        let mut feed = Feed {
-            builder: &mut self.builder,
-            mode: &mut self.mode,
+        let feed = Feed {
+            builder: &self.builder,
+            mode: &self.mode,
         };
         let _ = feed.process_token(Token::TagToken(tag), 0);
     }
 
     pub(crate) fn end(&mut self, name: &str) {
-        if self.mode.plaintext || VOID.contains(&name) {
+        if self.mode.borrow().plaintext || VOID.contains(&name) {
             return;
         }
         // In a raw-text element any end tag closes it, as in parse5's `endTagInText`.
-        let name = match &self.mode.raw {
+        let name = match &self.mode.borrow().raw {
             Some((_, open)) => LocalName::from(open.as_str()),
             None => LocalName::from(name),
         };
@@ -708,11 +733,12 @@ impl RawBuilder {
             kind: EndTag,
             name,
             self_closing: false,
+            had_duplicate_attributes: false,
             attrs: Vec::new(),
         };
-        let mut feed = Feed {
-            builder: &mut self.builder,
-            mode: &mut self.mode,
+        let feed = Feed {
+            builder: &self.builder,
+            mode: &self.mode,
         };
         let _ = feed.process_token(Token::TagToken(tag), 0);
     }
@@ -721,15 +747,15 @@ impl RawBuilder {
         if value.is_empty() {
             return;
         }
-        let mut feed = Feed {
-            builder: &mut self.builder,
-            mode: &mut self.mode,
+        let feed = Feed {
+            builder: &self.builder,
+            mode: &self.mode,
         };
         let _ = feed.process_token(Token::CharacterTokens(StrTendril::from_slice(value)), 0);
     }
 
     pub(crate) fn raw(&mut self, value: &str) {
-        tokenize(&mut self.builder, &mut self.mode, value);
+        tokenize(&self.builder, &self.mode, value);
     }
 
     pub(crate) fn finish(self) -> Fragment {
@@ -860,10 +886,30 @@ mod tests {
 
     #[test]
     fn sink_trait_helpers_and_debug() {
-        let mut sink = Sink::new();
+        let sink = Sink(RefCell::new(Arena::new()));
         sink.parse_error("ignored".into());
+        sink.set_quirks_mode(QuirksMode::Quirks);
+        sink.append_doctype_to_document("html".into(), "".into(), "".into());
         sink.add_attrs_if_missing(&0, Vec::new());
-        assert_eq!(sink.finish().nodes.len(), 1);
+        let attribute = |name: &str, value: &str| Attribute {
+            name: QualName::new(None, ns!(), LocalName::from(name)),
+            value: value.into(),
+        };
+        let name = QualName::new(None, ns!(html), local_name!("p"));
+        let element = create_element(&sink, name, vec![attribute("id", "kept")]);
+        sink.add_attrs_if_missing(
+            &element,
+            vec![attribute("id", "ignored"), attribute("class", "added")],
+        );
+        let instruction = sink.create_pi("target".into(), "data".into());
+        let arena = sink.finish();
+        assert_eq!(arena.nodes.len(), 3);
+        assert!(matches!(arena.nodes[instruction].data, Data::Other));
+        let Data::Element { attrs, .. } = &arena.nodes[element].data else {
+            panic!()
+        };
+        let values: Vec<&str> = attrs.iter().map(|attr| &*attr.value).collect();
+        assert_eq!(values, ["kept", "added"]);
         let mut builder = RawBuilder::new();
         builder.text("");
         builder.raw("<plaintext>");

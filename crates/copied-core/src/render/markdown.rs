@@ -292,18 +292,16 @@ fn aligned_table(table: &Node, opts: MarkdownOptions) -> String {
     let rows: Vec<Vec<String>> = children
         .iter()
         .map(|row| {
-            row.children()
-                .map(|cells| {
-                    cells
-                        .iter()
-                        .map(|cell| {
-                            let paragraph =
-                                Node::Paragraph(cell.children().cloned().unwrap_or_default());
-                            render_text(std::slice::from_ref(&paragraph), sub_text_options(opts))
-                        })
-                        .collect()
-                })
-                .unwrap_or_default()
+            row.children().map_or_default(|cells| {
+                cells
+                    .iter()
+                    .map(|cell| {
+                        let paragraph =
+                            Node::Paragraph(cell.children().cloned().unwrap_or_default());
+                        render_text(std::slice::from_ref(&paragraph), sub_text_options(opts))
+                    })
+                    .collect()
+            })
         })
         .collect();
     align_rows(&rows, true).join("\n")
@@ -993,7 +991,7 @@ impl Serializer {
                     encode_after = Some(after.clone());
                 }
             }
-            before = value.chars().last().map(String::from).unwrap_or_default();
+            before = value.chars().last().map_or_default(String::from);
             results.push(value);
         }
         self.index_stack.pop();
@@ -1018,7 +1016,7 @@ impl Serializer {
             .to_owned(),
             other => {
                 let value = self.handle(other, None, Info::default());
-                value.chars().next().map(String::from).unwrap_or_default()
+                value.chars().next().map_or_default(String::from)
             }
         }
     }

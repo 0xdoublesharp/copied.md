@@ -227,8 +227,9 @@ impl<'a> InlineWords<'a> {
         };
         let (end, to) = self.ends[range.end - 1];
         let mut output = Vec::new();
-        for index in first..end + usize::from(to > 0) {
-            if let Node::Text(text) = &self.nodes[index] {
+        let nodes = self.nodes[..end + usize::from(to > 0)].iter();
+        for (index, node) in nodes.enumerate().skip(first) {
+            if let Node::Text(text) = node {
                 let start = if index == first { from } else { 0 };
                 let stop = if index == end { to } else { text.len() };
                 let mut part = &text[start..stop];
@@ -239,7 +240,7 @@ impl<'a> InlineWords<'a> {
                     output.push(Node::Text(part.into()));
                 }
             } else {
-                output.push(self.nodes[index].clone());
+                output.push(node.clone());
             }
         }
         output
